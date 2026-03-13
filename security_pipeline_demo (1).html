@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecurePipeline — SIEM → SOAR → ML Live Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #060912;
+  --s1:       #0c1020;
+  --s2:       #111829;
+  --card:     #131c2f;
+  --border:   #1e2d4a;
+  --teal:     #00e5c3;
+  --blue:     #3b82f6;
+  --purple:   #a855f7;
+  --red:      #ef4444;
+  --orange:   #f97316;
+  --yellow:   #eab308;
+  --green:    #22c55e;
+  --white:    #f0f4ff;
+  --muted:    #475569;
+  --text:     #cbd5e1;
+  --mono:     'Space Mono', monospace;
+  --sans:     'Syne', sans-serif;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);overflow-x:hidden;}
+
+/* scanline */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,229,195,0.008) 3px,rgba(0,229,195,0.008) 4px);}
+
+/* ── NAV ── */
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;height:52px;
+  background:rgba(6,9,18,0.95);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;padding:0 28px;}
+.nav-logo{font-family:var(--mono);font-size:13px;color:var(--teal);letter-spacing:3px;display:flex;align-items:center;gap:10px;}
+.logo-pip{width:8px;height:8px;border-radius:50%;background:var(--teal);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(0,229,195,.6)}50%{box-shadow:0 0 0 6px rgba(0,229,195,0)}}
+.nav-stages{display:flex;gap:0;align-items:center;}
+.nav-stage{padding:0 18px;height:52px;display:flex;align-items:center;gap:8px;
+  font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--muted);
+  border-left:1px solid var(--border);cursor:pointer;transition:all .2s;position:relative;}
+.nav-stage:hover{color:var(--text);}
+.nav-stage.active{color:var(--white);}
+.nav-stage.active::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--teal);}
+.stage-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:background .3s;}
+.nav-stage.active .stage-dot{background:var(--teal);}
+.nav-stage.done .stage-dot{background:var(--green);}
+.nav-stage.done{color:var(--green);}
+
+/* progress bar */
+.progress-bar{position:fixed;top:52px;left:0;height:2px;background:linear-gradient(90deg,var(--teal),var(--blue));z-index:101;transition:width .2s;}
+
+/* ── HERO ── */
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:80px 24px 40px;position:relative;overflow:hidden;text-align:center;}
+.hero-bg{position:absolute;inset:0;
+  background:radial-gradient(ellipse 70% 50% at 50% 40%,rgba(0,229,195,.05) 0%,transparent 70%),
+             radial-gradient(ellipse 40% 40% at 15% 70%,rgba(59,130,246,.05) 0%,transparent 60%),
+             radial-gradient(ellipse 30% 30% at 85% 20%,rgba(168,85,247,.04) 0%,transparent 60%);}
+
+.hero-eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:4px;color:var(--teal);
+  border:1px solid rgba(0,229,195,.25);padding:6px 16px;border-radius:2px;
+  margin-bottom:28px;display:inline-block;animation:fadein .8s ease both;}
+.hero-title{font-size:clamp(36px,7vw,80px);font-weight:800;line-height:1.0;
+  color:var(--white);margin-bottom:16px;animation:fadein .8s .1s ease both;}
+.hero-title .g1{color:var(--blue);}
+.hero-title .g2{color:var(--purple);}
+.hero-title .g3{color:var(--teal);}
+.hero-sub{font-size:15px;color:var(--muted);max-width:580px;line-height:1.7;
+  margin:0 auto 48px;animation:fadein .8s .2s ease both;}
+
+/* Pipeline flow arrows */
+.pipeline-flow{display:flex;align-items:center;justify-content:center;gap:0;
+  margin-bottom:48px;flex-wrap:wrap;animation:fadein .8s .3s ease both;}
+.pf-node{display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 8px;cursor:pointer;}
+.pf-circle{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:26px;border:2px solid;transition:transform .2s,box-shadow .3s;}
+.pf-node:hover .pf-circle{transform:translateY(-4px);}
+.pf-label{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--muted);}
+.pf-arrow{font-size:20px;color:var(--border);padding:0 4px;margin-bottom:20px;}
+
+.hero-cta{display:flex;gap:12px;justify-content:center;animation:fadein .8s .5s ease both;}
+.btn-primary{padding:12px 28px;background:var(--teal);color:var(--bg);border:none;
+  border-radius:3px;font-family:var(--mono);font-size:12px;font-weight:700;
+  letter-spacing:2px;cursor:pointer;transition:all .2s;}
+.btn-primary:hover{background:#00ffda;box-shadow:0 0 20px rgba(0,229,195,.4);}
+.btn-outline{padding:12px 28px;background:transparent;color:var(--teal);
+  border:1px solid var(--teal);border-radius:3px;font-family:var(--mono);font-size:12px;
+  letter-spacing:2px;cursor:pointer;transition:all .2s;}
+.btn-outline:hover{background:rgba(0,229,195,.08);}
+
+@keyframes fadein{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── SECTION BASE ── */
+.section{padding:80px 0;}
+.section-inner{max-width:1200px;margin:0 auto;padding:0 28px;}
+.sec-eyebrow{font-family:var(--mono);font-size:9px;letter-spacing:4px;color:var(--muted);
+  text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:12px;}
+.sec-eyebrow::before{content:'';width:32px;height:1px;background:var(--border);}
+.sec-title{font-size:clamp(22px,4vw,36px);font-weight:800;color:var(--white);margin-bottom:8px;}
+.sec-sub{font-size:13px;color:var(--muted);margin-bottom:40px;}
+
+/* ── STAGE DIVIDER ── */
+.stage-divider{height:2px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:0;}
+
+/* ══════════════════════════════════════════
+   STAGE 1 — SIEM LOG INGESTION
+══════════════════════════════════════════ */
+#stage-siem{background:var(--bg);}
+
+.siem-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+@media(max-width:900px){.siem-layout{grid-template-columns:1fr;}}
+
+.log-terminal{background:var(--s1);border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+.terminal-bar{background:var(--s2);padding:10px 16px;display:flex;align-items:center;gap:8px;
+  border-bottom:1px solid var(--border);}
+.t-dot{width:10px;height:10px;border-radius:50%;}
+.terminal-title{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:2px;margin-left:4px;}
+.terminal-live{font-family:var(--mono);font-size:9px;color:var(--red);
+  border:1px solid var(--red);padding:2px 8px;border-radius:2px;margin-left:auto;animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.log-body{padding:14px;height:360px;overflow-y:auto;font-family:var(--mono);font-size:11px;
+  display:flex;flex-direction:column;gap:3px;}
+.log-body::-webkit-scrollbar{width:4px;}
+.log-body::-webkit-scrollbar-thumb{background:var(--border);}
+.log-line{display:flex;gap:10px;animation:log-slide .25s ease-out;}
+@keyframes log-slide{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.log-ts{color:var(--muted);flex-shrink:0;}
+.log-src{color:var(--blue);flex-shrink:0;}
+.log-msg{color:var(--text);}
+.log-msg.warn{color:var(--yellow);}
+.log-msg.crit{color:var(--red);}
+.log-msg.ok  {color:var(--green);}
+
+/* Correlation rules panel */
+.rules-panel{background:var(--s1);border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+.rules-body{padding:14px;display:flex;flex-direction:column;gap:10px;}
+.rule-card{background:var(--card);border:1px solid var(--border);border-radius:3px;padding:12px 14px;
+  border-left:3px solid;}
+.rule-card.triggered{animation:rule-flash .4s ease;}
+@keyframes rule-flash{0%,100%{background:var(--card)}50%{background:rgba(239,68,68,.12)}}
+.rule-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+.rule-name{font-size:12px;font-weight:700;color:var(--white);}
+.rule-mitre{font-family:var(--mono);font-size:9px;color:var(--purple);
+  background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.25);padding:2px 7px;border-radius:2px;}
+.rule-logic{font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:8px;}
+.rule-status{display:flex;align-items:center;gap:8px;}
+.rule-count{font-family:var(--mono);font-size:10px;color:var(--muted);}
+.rule-badge{font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 8px;border-radius:2px;letter-spacing:1px;}
+.rb-watch {background:rgba(234,179,8,.12); color:var(--yellow);border:1px solid rgba(234,179,8,.3);}
+.rb-alert {background:rgba(239,68,68,.15); color:var(--red);   border:1px solid rgba(239,68,68,.3);animation:blink .6s infinite;}
+.rb-ok    {background:rgba(34,197,94,.12); color:var(--green); border:1px solid rgba(34,197,94,.3);}
+
+/* Alert queue */
+.alert-queue{margin-top:20px;}
+.queue-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.queue-title{font-family:var(--mono);font-size:10px;letter-spacing:3px;color:var(--muted);}
+.queue-count{font-family:var(--mono);font-size:10px;
+  background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3);
+  padding:3px 10px;border-radius:2px;}
+.alert-items{display:flex;flex-direction:column;gap:8px;max-height:200px;overflow-y:auto;}
+.alert-item-card{background:var(--card);border:1px solid var(--border);border-radius:3px;
+  padding:10px 14px;display:flex;align-items:center;gap:12px;
+  cursor:pointer;transition:all .2s;border-left:3px solid;
+  animation:fadein .3s ease;}
+.alert-item-card:hover{border-color:var(--teal)!important;background:rgba(0,229,195,.04);}
+.alert-item-card.selected{border-color:var(--teal)!important;background:rgba(0,229,195,.06);}
+.ai-sev{font-family:var(--mono);font-size:9px;font-weight:700;padding:3px 8px;border-radius:2px;flex-shrink:0;}
+.ai-name{font-size:12px;font-weight:700;color:var(--white);flex:1;}
+.ai-ts  {font-family:var(--mono);font-size:9px;color:var(--muted);}
+
+/* ══════════════════════════════════════════
+   STAGE 2 — ML TRIAGE
+══════════════════════════════════════════ */
+#stage-ml{background:var(--s1);}
+
+.ml-layout{display:grid;grid-template-columns:1fr 1.4fr;gap:20px;}
+@media(max-width:900px){.ml-layout{grid-template-columns:1fr;}}
+
+.ml-input-card{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:20px;}
+.ml-title{font-size:13px;font-weight:700;color:var(--white);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.feature-bars{display:flex;flex-direction:column;gap:10px;}
+.feat-row{display:flex;flex-direction:column;gap:4px;}
+.feat-top{display:flex;justify-content:space-between;}
+.feat-name{font-family:var(--mono);font-size:10px;color:var(--teal);}
+.feat-val {font-family:var(--mono);font-size:10px;color:var(--white);}
+.feat-track{height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+.feat-fill {height:100%;border-radius:3px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+
+.ml-result-card{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:20px;}
+.isolation-viz{margin:16px 0;position:relative;height:180px;background:var(--s2);
+  border-radius:3px;overflow:hidden;border:1px solid var(--border);}
+.iso-label{position:absolute;top:10px;left:12px;font-family:var(--mono);font-size:9px;
+  color:var(--muted);letter-spacing:2px;}
+.iso-canvas{width:100%;height:100%;}
+
+.score-display{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:16px;}
+.score-box{background:var(--s2);border:1px solid var(--border);border-radius:3px;
+  padding:14px;text-align:center;}
+.score-val{font-family:var(--mono);font-size:26px;font-weight:700;line-height:1;}
+.score-lbl{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;margin-top:6px;}
+
+.verdict-banner{margin-top:16px;padding:14px 18px;border-radius:3px;
+  display:flex;align-items:center;gap:12px;font-size:13px;font-weight:700;}
+
+/* ══════════════════════════════════════════
+   STAGE 3 — SOAR PLAYBOOK
+══════════════════════════════════════════ */
+#stage-soar{background:var(--bg);}
+
+.soar-layout{display:grid;grid-template-columns:1fr 1.6fr;gap:20px;}
+@media(max-width:900px){.soar-layout{grid-template-columns:1fr;}}
+
+.playbook-select{background:var(--s1);border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+.pb-list{display:flex;flex-direction:column;}
+.pb-item{padding:14px 18px;border-bottom:1px solid var(--border);cursor:pointer;
+  transition:all .2s;display:flex;align-items:center;gap:12px;}
+.pb-item:hover{background:rgba(255,255,255,.02);}
+.pb-item.active{background:rgba(0,229,195,.05);border-left:3px solid var(--teal);}
+.pb-icon{font-size:18px;flex-shrink:0;}
+.pb-name{font-size:13px;font-weight:700;color:var(--white);}
+.pb-desc{font-size:11px;color:var(--muted);margin-top:2px;}
+.pb-trigger{font-family:var(--mono);font-size:9px;margin-top:4px;}
+
+.playbook-runner{background:var(--s1);border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+.runner-header{padding:16px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;}
+.runner-title{font-size:15px;font-weight:700;color:var(--white);}
+.run-btn{padding:8px 20px;background:var(--teal);color:var(--bg);border:none;
+  border-radius:3px;font-family:var(--mono);font-size:11px;font-weight:700;
+  letter-spacing:1px;cursor:pointer;transition:all .2s;}
+.run-btn:hover{background:#00ffda;box-shadow:0 0 14px rgba(0,229,195,.4);}
+.run-btn:disabled{background:var(--border);color:var(--muted);cursor:not-allowed;}
+
+.steps-list{padding:16px 20px;display:flex;flex-direction:column;gap:0;}
+.step-row{display:flex;gap:14px;padding-bottom:0;}
+.step-line-col{display:flex;flex-direction:column;align-items:center;}
+.step-circle{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:13px;border:2px solid var(--border);
+  background:var(--card);flex-shrink:0;transition:all .4s;font-family:var(--mono);color:var(--muted);}
+.step-circle.running{border-color:var(--yellow);background:rgba(234,179,8,.12);color:var(--yellow);animation:spin-pulse .8s ease-in-out infinite;}
+.step-circle.done   {border-color:var(--green); background:rgba(34,197,94,.12); color:var(--green);}
+.step-circle.failed {border-color:var(--red);   background:rgba(239,68,68,.12); color:var(--red);}
+@keyframes spin-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.step-connector{width:2px;flex:1;background:var(--border);min-height:20px;margin:4px 0;transition:background .4s;}
+.step-connector.done{background:var(--green);}
+.step-content{padding-bottom:20px;flex:1;}
+.step-name{font-size:13px;font-weight:700;color:var(--white);margin-bottom:4px;}
+.step-detail{font-size:11px;color:var(--muted);line-height:1.5;}
+.step-output{margin-top:8px;padding:8px 12px;background:var(--s2);border-radius:3px;
+  font-family:var(--mono);font-size:10px;border-left:3px solid;
+  animation:fadein .3s ease;}
+.step-output.ok  {border-color:var(--green);color:var(--green);}
+.step-output.warn{border-color:var(--yellow);color:var(--yellow);}
+.step-output.info{border-color:var(--blue);  color:var(--blue);}
+
+/* ══════════════════════════════════════════
+   STAGE 4 — INCIDENT REPORT
+══════════════════════════════════════════ */
+#stage-report{background:var(--s1);}
+
+.report-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-bottom:24px;}
+.report-card{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:20px;
+  position:relative;overflow:hidden;}
+.report-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.rc-label{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:10px;}
+.rc-val{font-size:36px;font-weight:800;font-family:var(--mono);line-height:1;}
+.rc-sub{font-size:11px;color:var(--muted);margin-top:6px;}
+
+.timeline{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:20px;}
+.tl-title{font-size:14px;font-weight:700;color:var(--white);margin-bottom:16px;}
+.tl-items{display:flex;flex-direction:column;gap:0;}
+.tl-item{display:flex;gap:16px;padding-bottom:0;}
+.tl-dot-col{display:flex;flex-direction:column;align-items:center;}
+.tl-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;margin-top:3px;}
+.tl-line{width:2px;flex:1;min-height:20px;margin:4px 0;}
+.tl-content{padding-bottom:20px;flex:1;}
+.tl-time{font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:3px;}
+.tl-event{font-size:12px;color:var(--text);}
+.tl-event strong{color:var(--white);}
+
+/* ── RESET BAR ── */
+.reset-bar{background:var(--s2);border-top:1px solid var(--border);padding:20px 28px;
+  display:flex;align-items:center;justify-content:space-between;}
+.reset-text{font-size:13px;color:var(--muted);}
+.btn-reset{padding:10px 24px;background:transparent;color:var(--orange);
+  border:1px solid var(--orange);border-radius:3px;font-family:var(--mono);font-size:11px;
+  letter-spacing:1px;cursor:pointer;transition:all .2s;}
+.btn-reset:hover{background:rgba(249,115,22,.08);}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+/* notify toast */
+.toast{position:fixed;bottom:28px;right:28px;z-index:200;
+  background:var(--s2);border:1px solid var(--border);border-radius:4px;
+  padding:14px 20px;font-family:var(--mono);font-size:11px;
+  display:flex;align-items:center;gap:10px;
+  transform:translateY(80px);opacity:0;transition:all .3s;pointer-events:none;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-logo"><div class="logo-pip"></div>SECUREPIPELINE</div>
+  <div class="nav-stages">
+    <div class="nav-stage active" id="nav-siem" onclick="scrollTo('stage-siem')">
+      <div class="stage-dot"></div>SIEM
+    </div>
+    <div class="nav-stage" id="nav-ml" onclick="scrollTo('stage-ml')">
+      <div class="stage-dot"></div>ML TRIAGE
+    </div>
+    <div class="nav-stage" id="nav-soar" onclick="scrollTo('stage-soar')">
+      <div class="stage-dot"></div>SOAR PLAYBOOK
+    </div>
+    <div class="nav-stage" id="nav-report" onclick="scrollTo('stage-report')">
+      <div class="stage-dot"></div>REPORT
+    </div>
+  </div>
+</nav>
+<div class="progress-bar" id="progressBar" style="width:0%"></div>
+
+<!-- ══ HERO ══════════════════════════════════════════════════ -->
+<div class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-eyebrow">LIVE IMPLEMENTATION DEMO</div>
+  <h1 class="hero-title">
+    <span class="g1">SIEM</span> → <span class="g2">ML</span> → <span class="g3">SOAR</span>
+  </h1>
+  <p class="hero-sub">Watch a real security incident flow through the complete automation pipeline — from raw log ingestion to automated playbook response and incident closure.</p>
+
+  <div class="pipeline-flow" id="pipelineFlow">
+    <div class="pf-node" onclick="scrollTo('stage-siem')">
+      <div class="pf-circle" style="border-color:var(--blue);background:rgba(59,130,246,.1)">📥</div>
+      <div class="pf-label" style="color:var(--blue)">INGEST</div>
+    </div>
+    <div class="pf-arrow">→</div>
+    <div class="pf-node" onclick="scrollTo('stage-siem')">
+      <div class="pf-circle" style="border-color:var(--blue);background:rgba(59,130,246,.1)">🔗</div>
+      <div class="pf-label" style="color:var(--blue)">CORRELATE</div>
+    </div>
+    <div class="pf-arrow">→</div>
+    <div class="pf-node" onclick="scrollTo('stage-ml')">
+      <div class="pf-circle" style="border-color:var(--purple);background:rgba(168,85,247,.1)">🤖</div>
+      <div class="pf-label" style="color:var(--purple)">ML TRIAGE</div>
+    </div>
+    <div class="pf-arrow">→</div>
+    <div class="pf-node" onclick="scrollTo('stage-soar')">
+      <div class="pf-circle" style="border-color:var(--teal);background:rgba(0,229,195,.1)">⚡</div>
+      <div class="pf-label" style="color:var(--teal)">AUTOMATE</div>
+    </div>
+    <div class="pf-arrow">→</div>
+    <div class="pf-node" onclick="scrollTo('stage-report')">
+      <div class="pf-circle" style="border-color:var(--green);background:rgba(34,197,94,.1)">📋</div>
+      <div class="pf-label" style="color:var(--green)">REPORT</div>
+    </div>
+  </div>
+
+  <div class="hero-cta">
+    <button class="btn-primary" onclick="startPipeline()">▶ RUN FULL PIPELINE</button>
+    <button class="btn-outline" onclick="scrollTo('stage-siem')">EXPLORE MANUALLY ↓</button>
+  </div>
+</div>
+
+<!-- ══ STAGE 1: SIEM ══════════════════════════════════════════ -->
+<div class="stage-divider"></div>
+<div class="section" id="stage-siem">
+<div class="section-inner">
+  <div class="sec-eyebrow">STAGE 01 — SIEM</div>
+  <div class="sec-title">Log Ingestion & Correlation</div>
+  <div class="sec-sub">Raw network events stream in from endpoints. Correlation rules fire when thresholds are crossed, generating prioritised alerts for the next stage.</div>
+
+  <div class="siem-layout">
+    <!-- Log stream -->
+    <div>
+      <div class="log-terminal">
+        <div class="terminal-bar">
+          <div class="t-dot" style="background:#ef4444"></div>
+          <div class="t-dot" style="background:#eab308"></div>
+          <div class="t-dot" style="background:#22c55e"></div>
+          <div class="terminal-title">SIEM LOG STREAM — LIVE</div>
+          <div class="terminal-live">● LIVE</div>
+        </div>
+        <div class="log-body" id="logBody"></div>
+      </div>
+      <!-- Alert queue -->
+      <div class="alert-queue" style="margin-top:16px;">
+        <div class="queue-header">
+          <div class="queue-title">GENERATED ALERTS</div>
+          <div class="queue-count" id="alertCount">0 ALERTS</div>
+        </div>
+        <div class="alert-items" id="alertItems"></div>
+      </div>
+    </div>
+
+    <!-- Correlation rules -->
+    <div class="rules-panel">
+      <div class="terminal-bar">
+        <div class="terminal-title">CORRELATION RULES ENGINE</div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--green);margin-left:auto;">5 RULES ACTIVE</div>
+      </div>
+      <div class="rules-body" id="rulesBody"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══ STAGE 2: ML TRIAGE ═════════════════════════════════════ -->
+<div class="stage-divider"></div>
+<div class="section" id="stage-ml">
+<div class="section-inner">
+  <div class="sec-eyebrow">STAGE 02 — ML TRIAGE</div>
+  <div class="sec-title">Isolation Forest Anomaly Scoring</div>
+  <div class="sec-sub">The selected alert's feature vector is scored by the ML model. Anomaly score determines verdict — true positive, low priority, or false positive.</div>
+
+  <div class="ml-layout">
+    <!-- Feature input -->
+    <div>
+      <div class="ml-input-card">
+        <div class="ml-title">📊 Alert Feature Vector</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:14px;" id="mlAlertId">← Select an alert above first</div>
+        <div class="feature-bars" id="featureBars"></div>
+      </div>
+      <div style="margin-top:12px;background:var(--card);border:1px solid var(--border);border-radius:4px;padding:16px;">
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:10px;">MODEL PARAMETERS</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="background:var(--s2);border:1px solid var(--border);padding:10px;border-radius:3px;">
+            <div style="font-family:var(--mono);font-size:9px;color:var(--muted);">ALGORITHM</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--teal);margin-top:4px;">Isolation Forest</div>
+          </div>
+          <div style="background:var(--s2);border:1px solid var(--border);padding:10px;border-radius:3px;">
+            <div style="font-family:var(--mono);font-size:9px;color:var(--muted);">N_ESTIMATORS</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--teal);margin-top:4px;">100 trees</div>
+          </div>
+          <div style="background:var(--s2);border:1px solid var(--border);padding:10px;border-radius:3px;">
+            <div style="font-family:var(--mono);font-size:9px;color:var(--muted);">CONTAMINATION</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--teal);margin-top:4px;">0.15</div>
+          </div>
+          <div style="background:var(--s2);border:1px solid var(--border);padding:10px;border-radius:3px;">
+            <div style="font-family:var(--mono);font-size:9px;color:var(--muted);">SCALER</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--teal);margin-top:4px;">StandardScaler</div>
+          </div>
+        </div>
+        <button class="btn-primary" style="width:100%;margin-top:12px;" id="scoreBtn" onclick="runMLScore()">🤖 SCORE THIS ALERT</button>
+      </div>
+    </div>
+
+    <!-- ML result -->
+    <div class="ml-result-card">
+      <div class="ml-title">🌲 Isolation Forest Decision Space</div>
+      <div class="isolation-viz">
+        <div class="iso-label">ANOMALY SCORE DISTRIBUTION</div>
+        <canvas class="iso-canvas" id="isoCanvas"></canvas>
+      </div>
+      <div class="score-display" id="scoreDisplay">
+        <div class="score-box">
+          <div class="score-val" id="scoreAnomaly" style="color:var(--muted)">—</div>
+          <div class="score-lbl">ANOMALY SCORE</div>
+        </div>
+        <div class="score-box">
+          <div class="score-val" id="scoreConfidence" style="color:var(--muted)">—</div>
+          <div class="score-lbl">CONFIDENCE</div>
+        </div>
+        <div class="score-box">
+          <div class="score-val" id="scorePriority" style="color:var(--muted)">—</div>
+          <div class="score-lbl">PRIORITY</div>
+        </div>
+      </div>
+      <div class="verdict-banner" id="verdictBanner" style="background:rgba(71,85,105,.1);border:1px solid var(--border);color:var(--muted);">
+        ⬡ &nbsp; Run the ML scorer to see verdict
+      </div>
+      <button class="btn-primary" style="width:100%;margin-top:12px;" id="soarBtn" onclick="scrollTo('stage-soar')" disabled>
+        ⚡ TRIGGER SOAR PLAYBOOK →
+      </button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══ STAGE 3: SOAR ══════════════════════════════════════════ -->
+<div class="stage-divider"></div>
+<div class="section" id="stage-soar">
+<div class="section-inner">
+  <div class="sec-eyebrow">STAGE 03 — SOAR</div>
+  <div class="sec-title">Automated Playbook Execution</div>
+  <div class="sec-sub">Based on the ML verdict and alert type, SOAR selects and executes the appropriate response playbook — automatically containing the threat, notifying teams, and generating evidence.</div>
+
+  <div class="soar-layout">
+    <!-- Playbook selector -->
+    <div class="playbook-select">
+      <div class="terminal-bar">
+        <div class="terminal-title">AVAILABLE PLAYBOOKS</div>
+      </div>
+      <div class="pb-list" id="pbList"></div>
+    </div>
+
+    <!-- Playbook runner -->
+    <div class="playbook-runner">
+      <div class="runner-header">
+        <div class="runner-title" id="runnerTitle">Select a playbook to execute</div>
+        <button class="run-btn" id="runBtn" onclick="runPlaybook()" disabled>▶ EXECUTE</button>
+      </div>
+      <div class="steps-list" id="stepsList"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══ STAGE 4: REPORT ════════════════════════════════════════ -->
+<div class="stage-divider"></div>
+<div class="section" id="stage-report">
+<div class="section-inner">
+  <div class="sec-eyebrow">STAGE 04 — INCIDENT REPORT</div>
+  <div class="sec-title">Automated Incident Summary</div>
+  <div class="sec-sub">The pipeline generates a complete incident record — detection time, response actions taken, tools used, and outcome — ready for compliance and audit.</div>
+
+  <div class="report-grid" id="reportGrid"></div>
+  <div class="timeline" id="reportTimeline">
+    <div class="tl-title">📋 Incident Timeline</div>
+    <div class="tl-items" id="tlItems">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--muted);padding:20px 0;text-align:center;">
+        Complete the pipeline above to generate an incident report.
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- RESET -->
+<div class="reset-bar">
+  <div class="reset-text">Run the pipeline again with a different scenario or reset to start fresh.</div>
+  <button class="btn-reset" onclick="resetAll()">↺ RESET PIPELINE</button>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <div class="toast-dot" id="toastDot"></div>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  DATA
+// ════════════════════════════════════════════════════════════
+
+const ALERTS_DATA = [
+  {
+    id:"ALT-001", name:"Brute Force — SSH Root",
+    sev:"HIGH", sevCol:"ef4444", mitre:"T1110.001",
+    ruleId:0,
+    features:{ bytes_sent:12400, failed_logins:847, duration_sec:290, packets_per_sec:320, unique_dest_ips:1 },
+    playbook:0,
+  },
+  {
+    id:"ALT-002", name:"Slow & Low C2 Beacon",
+    sev:"CRITICAL", sevCol:"a855f7", mitre:"T1071.001",
+    ruleId:4,
+    features:{ bytes_sent:1840, failed_logins:0, duration_sec:28800, packets_per_sec:3, unique_dest_ips:1 },
+    playbook:1,
+  },
+  {
+    id:"ALT-003", name:"Data Exfiltration — DNS",
+    sev:"CRITICAL", sevCol:"ef4444", mitre:"T1048.003",
+    ruleId:2,
+    features:{ bytes_sent:248000, failed_logins:0, duration_sec:1840, packets_per_sec:45, unique_dest_ips:2 },
+    playbook:2,
+  },
+  {
+    id:"ALT-004", name:"Lateral Movement — PsExec",
+    sev:"CRITICAL", sevCol:"ef4444", mitre:"T1021.002",
+    ruleId:3,
+    features:{ bytes_sent:18420, failed_logins:0, duration_sec:38, packets_per_sec:180, unique_dest_ips:1 },
+    playbook:3,
+  },
+];
+
+const RULES = [
+  { name:"Brute Force Detection",  mitre:"T1110", col:"ef4444",
+    logic:"failed_logins > 10 within 60s from single IP",
+    count:0, max:847 },
+  { name:"Port Scan Detection",    mitre:"T1046", col:"eab308",
+    logic:"unique_dest_ips > 20 AND packets_per_sec > 500",
+    count:0, max:35 },
+  { name:"Exfiltration — Volume",  mitre:"T1041", col:"f97316",
+    logic:"bytes_sent > 200,000 within session",
+    count:0, max:248000 },
+  { name:"Lateral Movement — SMB", mitre:"T1021.002", col:"a855f7",
+    logic:"psexec.exe → dest_port:445 from workstation",
+    count:0, max:18 },
+  { name:"Slow & Low Anomaly (ML)","mitre":"T1071.001", col:"00e5c3",
+    logic:"ML anomaly_score > 0.72 AND duration > 14400s",
+    count:0, max:3 },
+];
+
+const PLAYBOOKS = [
+  {
+    name:"Brute Force Response",
+    icon:"🔒", trigger:"T1110 / HIGH+",
+    desc:"Block attacking IP, disable targeted account, notify SOC",
+    col:"ef4444",
+    steps:[
+      { name:"Enrich IOCs",        detail:"Query threat intel (VirusTotal, AbuseIPDB) for attacker IP 203.0.113.99",
+        delay:800,  output:"IP 203.0.113.99: 847 reports, Brute Force category, RU origin", outType:"warn" },
+      { name:"Block IP — Firewall",detail:"Push block rule to perimeter firewall via API (Palo Alto NGFW)",
+        delay:1200, output:"✓ Rule BLOCK-203.0.113.99 added to firewall ruleset — effective immediately", outType:"ok" },
+      { name:"Disable Account",   detail:"Disable targeted root account via AD API, force password reset",
+        delay:900,  output:"✓ Account root@10.0.0.5 disabled. Password reset token sent to IT admin", outType:"ok" },
+      { name:"Notify SOC Team",   detail:"Send Slack alert + PagerDuty page to on-call analyst",
+        delay:600,  output:"✓ Slack #soc-alerts notified. PagerDuty incident #P-2847 created", outType:"info" },
+      { name:"Create Ticket",     detail:"Auto-create incident ticket in ServiceNow with full evidence package",
+        delay:700,  output:"✓ ServiceNow ticket INC0048291 created — Priority 2, assigned to L2 team", outType:"ok" },
+      { name:"Close & Report",    detail:"Mark incident contained, generate SOAR summary report",
+        delay:500,  output:"✓ Incident contained. MTTR: 4.7 seconds. Evidence preserved.", outType:"ok" },
+    ]
+  },
+  {
+    name:"C2 Beacon Containment",
+    icon:"👻", trigger:"T1071 / CRITICAL",
+    desc:"Isolate host, kill beacon process, kill C2 connection",
+    col:"a855f7",
+    steps:[
+      { name:"Verify Beacon Pattern", detail:"Confirm regular interval beaconing via ML timing analysis",
+        delay:1000, output:"✓ Beacon confirmed: 5-min intervals × 96 connections over 8h to 91.108.4.170", outType:"warn" },
+      { name:"Isolate Host",         detail:"Push EDR containment command to CrowdStrike Falcon agent on host",
+        delay:1400, output:"✓ Host 10.0.2.34 isolated from network. Agent: CrowdStrike Falcon v7.2", outType:"ok" },
+      { name:"Kill Beacon Process",  detail:"Terminate chrome.exe PID 4827 used as cover process",
+        delay:800,  output:"✓ Process chrome.exe (PID 4827) terminated. Memory dump captured.", outType:"ok" },
+      { name:"Block C2 Domain",      detail:"Add C2 IP 91.108.4.170 to DNS sinkhole and firewall deny list",
+        delay:900,  output:"✓ 91.108.4.170 added to sinkhole. All DNS queries redirected to logging server.", outType:"ok" },
+      { name:"Notify & Escalate",    detail:"Page on-call analyst + escalate to Tier 2 for full forensics",
+        delay:600,  output:"✓ Analyst paged. Forensics team assigned. Evidence: beacon log, memory dump.", outType:"info" },
+      { name:"Post-Incident Review", detail:"Schedule 24h follow-up, generate IOC report for threat intel feed",
+        delay:500,  output:"✓ IOC report generated. 91.108.4.170 added to shared threat intel feed.", outType:"ok" },
+    ]
+  },
+  {
+    name:"Exfiltration Response",
+    icon:"📤", trigger:"T1048 / CRITICAL",
+    desc:"Kill exfil session, forensic capture, DLP lockdown",
+    col:"f97316",
+    steps:[
+      { name:"Capture Traffic",    detail:"Capture last 60s of DNS traffic from source host for forensics",
+        delay:900,  output:"✓ 2.4MB packet capture saved. 847 DNS queries with base64-encoded subdomains.", outType:"warn" },
+      { name:"Kill Exfil Session", detail:"Terminate active DNS session, block destination via firewall",
+        delay:1100, output:"✓ Session terminated. 185.220.101.47 blocked. Estimated data lost: 2.4MB.", outType:"ok" },
+      { name:"DLP Quarantine",     detail:"Place source host under DLP monitoring — all outbound restricted",
+        delay:800,  output:"✓ DLP policy applied to 10.0.2.88. Outbound traffic requires approval.", outType:"ok" },
+      { name:"Identify Stolen Data",detail:"Cross-reference DNS payload with sensitive data classifier",
+        delay:1300, output:"⚠ Analysis: possible PII data in exfiltrated payload. Legal team alerted.", outType:"warn" },
+      { name:"Regulatory Check",   detail:"Assess GDPR / data breach notification requirements",
+        delay:700,  output:"✓ GDPR 72h notification window started. DPO notified. Ticket logged.", outType:"info" },
+      { name:"Containment Report", detail:"Generate full exfil report with timeline and data classification",
+        delay:500,  output:"✓ Report generated. Incident classified: DATA_BREACH_POTENTIAL.", outType:"ok" },
+    ]
+  },
+  {
+    name:"Lateral Movement Block",
+    icon:"↔", trigger:"T1021 / CRITICAL",
+    desc:"Revoke service account, block SMB, alert on DC activity",
+    col:"a855f7",
+    steps:[
+      { name:"Verify Lateral Path", detail:"Confirm workstation→DC SMB connection and psexec.exe execution",
+        delay:800,  output:"✓ Confirmed: CORP\\WS-042 → DC01 via SMB 445. psexec.exe hash matched.", outType:"warn" },
+      { name:"Revoke Service Account",detail:"Immediately disable svc_backup AD account, rotate credentials",
+        delay:1000, output:"✓ svc_backup disabled. All active sessions terminated. New creds issued to IT.", outType:"ok" },
+      { name:"Block SMB — Internal", detail:"Apply ACL to block port 445 from workstation subnet to DC VLAN",
+        delay:900,  output:"✓ ACL applied. Workstation subnet blocked from DC VLAN on port 445.", outType:"ok" },
+      { name:"Scan for Persistence", detail:"Run EDR sweep for psexec artefacts, scheduled tasks, services",
+        delay:1400, output:"⚠ Found: suspicious scheduled task 'WindowsUpdate2' on DC01 — quarantined.", outType:"warn" },
+      { name:"DC Integrity Check",   detail:"Verify AD objects, admin accounts, and GPO integrity on DC",
+        delay:1000, output:"✓ AD integrity confirmed. No new admin accounts created. GPOs unchanged.", outType:"ok" },
+      { name:"Harden & Report",      detail:"Apply DC hardening GPO, generate lateral movement incident report",
+        delay:500,  output:"✓ Hardening GPO applied. Incident report ready. Escalated to CISO.", outType:"ok" },
+    ]
+  },
+];
+
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+let state = {
+  logsRunning: false,
+  logInterval: null,
+  alertsGenerated: [],
+  selectedAlert: null,
+  mlScored: false,
+  mlResult: null,
+  selectedPlaybook: null,
+  playbookRunning: false,
+  playbookDone: false,
+  pipelineTimeline: [],
+  startTime: null,
+};
+
+// ════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  initRules();
+  initPlaybooks();
+  initReport();
+  drawIsoCanvas(null);
+  startLogStream();
+});
+
+window.addEventListener('scroll', () => {
+  const pct = (window.scrollY / (document.body.scrollHeight - window.innerHeight)) * 100;
+  document.getElementById('progressBar').style.width = pct + '%';
+  // Update nav active
+  const sections = ['stage-siem','stage-ml','stage-soar','stage-report'];
+  const ids      = ['nav-siem','nav-ml','nav-soar','nav-report'];
+  const scrollY  = window.scrollY + 120;
+  sections.forEach((id,i) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const top = el.offsetTop, bot = top + el.offsetHeight;
+    const nav = document.getElementById(ids[i]);
+    if (scrollY >= top && scrollY < bot) nav.classList.add('active');
+    else nav.classList.remove('active');
+  });
+});
+
+function scrollTo(id) {
+  document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ════════════════════════════════════════════════════════════
+//  LOG STREAM
+// ════════════════════════════════════════════════════════════
+const LOG_TEMPLATES = [
+  ts => ({ cls:'ok',   msg:`[AUTH] LDAP bind success — user jsmith@corp.local from 10.0.1.${rand(10,50)}` }),
+  ts => ({ cls:'',     msg:`[NET]  DNS query A record → internal.corp.local TTL 300` }),
+  ts => ({ cls:'',     msg:`[SYS]  AV scan completed — 0 threats — host 10.0.3.${rand(1,99)}` }),
+  ts => ({ cls:'',     msg:`[NET]  HTTPS GET 200 OK — cdn.microsoft.com — 4.2KB` }),
+  ts => ({ cls:'warn', msg:`[AUTH] Failed login attempt — user root — src 203.0.113.99` }),
+  ts => ({ cls:'',     msg:`[SYS]  Scheduled task executed — WindowsDefender — SUCCESS` }),
+  ts => ({ cls:'warn', msg:`[NET]  Unusual DNS query — subdom: a8f3kq92xp.ext-host.io` }),
+  ts => ({ cls:'',     msg:`[NET]  SMB share access — CORP\\mwilson — \\\\fileserver\\shared` }),
+  ts => ({ cls:'crit', msg:`[AUTH] 47 failed SSH attempts — src 203.0.113.99 — target: root` }),
+  ts => ({ cls:'',     msg:`[NET]  VPN session established — rthompson — 172.16.0.12` }),
+  ts => ({ cls:'crit', msg:`[NET]  Large outbound DNS burst — 128 queries/sec — host 10.0.2.88` }),
+  ts => ({ cls:'warn', msg:`[SYS]  powershell.exe -enc SGVsbG8gV29ybGQ= — user mwilson` }),
+  ts => ({ cls:'crit', msg:`[NET]  psexec.exe → 10.0.1.15:445 — from CORP\\svc_backup` }),
+  ts => ({ cls:'',     msg:`[AUTH] Successful MFA — user ahmed — mobile app` }),
+];
+
+let logIdx = 0, logCount = 0;
+function startLogStream() {
+  if (state.logsRunning) return;
+  state.logsRunning = true;
+  state.startTime = new Date();
+
+  function addLog() {
+    const tpl = LOG_TEMPLATES[logIdx % LOG_TEMPLATES.length];
+    logIdx++;
+    const { cls, msg } = tpl(new Date());
+    const body = document.getElementById('logBody');
+    const ts = new Date().toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = `<span class="log-ts">${ts}</span><span class="log-msg ${cls}">${msg}</span>`;
+    body.appendChild(line);
+    if (body.children.length > 80) body.removeChild(body.firstChild);
+    body.scrollTop = body.scrollHeight;
+    logCount++;
+
+    // Update rule counters
+    updateRuleCounters(msg, cls);
+
+    // Auto-generate alerts after some logs
+    if (logCount === 8)  generateAlert(0); // brute force
+    if (logCount === 14) generateAlert(2); // exfil
+    if (logCount === 20) generateAlert(3); // lateral
+    if (logCount === 28) generateAlert(1); // slow & low
+
+    state.logInterval = setTimeout(addLog, 350 + Math.random()*200);
+  }
+  addLog();
+}
+
+function updateRuleCounters(msg, cls) {
+  if (cls === 'crit' || cls === 'warn') {
+    const ruleEls = document.querySelectorAll('.rule-card');
+    ruleEls.forEach(el => {
+      el.classList.add('triggered');
+      setTimeout(() => el.classList.remove('triggered'), 500);
+    });
+  }
+  // Update counts display
+  RULES.forEach((r,i) => {
+    const el = document.getElementById(`rule-count-${i}`);
+    if (el && logCount % 3 === i) {
+      const v = Math.min(r.count + rand(1,12), r.max);
+      r.count = v;
+      el.textContent = fmtNum(v) + ' events';
+    }
+  });
+}
+
+function generateAlert(alertIdx) {
+  const alert = ALERTS_DATA[alertIdx];
+  if (state.alertsGenerated.find(a => a.id === alert.id)) return;
+  state.alertsGenerated.push(alert);
+
+  // Flash corresponding rule
+  const ruleEl = document.getElementById(`rule-card-${alert.ruleId}`);
+  if (ruleEl) {
+    const badge = ruleEl.querySelector('.rule-badge');
+    if (badge) { badge.className = 'rule-badge rb-alert'; badge.textContent = 'ALERT'; }
+    ruleEl.classList.add('triggered');
+    RULES[alert.ruleId].count = RULES[alert.ruleId].max;
+    const countEl = document.getElementById(`rule-count-${alert.ruleId}`);
+    if (countEl) countEl.textContent = fmtNum(RULES[alert.ruleId].max) + ' events';
+  }
+
+  // Add to alert queue
+  const items = document.getElementById('alertItems');
+  const el = document.createElement('div');
+  el.className = 'alert-item-card';
+  el.id = `alert-card-${alert.id}`;
+  el.style.borderLeftColor = `#${alert.sevCol}`;
+  el.innerHTML = `
+    <div class="ai-sev" style="background:rgba(${hexToRgb(alert.sevCol)},.15);color:#${alert.sevCol};border:1px solid rgba(${hexToRgb(alert.sevCol)},.35)">${alert.sev}</div>
+    <div class="ai-name">${alert.name}</div>
+    <div style="font-family:var(--mono);font-size:9px;color:var(--purple)">${alert.mitre}</div>
+    <div class="ai-ts">${new Date().toLocaleTimeString()}</div>
+  `;
+  el.onclick = () => selectAlert(alert);
+  items.appendChild(el);
+
+  const countEl = document.getElementById('alertCount');
+  countEl.textContent = state.alertsGenerated.length + ' ALERTS';
+
+  showToast(`🚨 New alert: ${alert.name}`, alert.sevCol);
+}
+
+function selectAlert(alert) {
+  state.selectedAlert = alert;
+  document.querySelectorAll('.alert-item-card').forEach(el => el.classList.remove('selected'));
+  const el = document.getElementById(`alert-card-${alert.id}`);
+  if (el) el.classList.add('selected');
+
+  // Load ML features
+  loadMLFeatures(alert);
+  showToast(`Selected: ${alert.id} — scroll to ML stage`, '3b82f6');
+}
+
+// ════════════════════════════════════════════════════════════
+//  RULES INIT
+// ════════════════════════════════════════════════════════════
+function initRules() {
+  const body = document.getElementById('rulesBody');
+  RULES.forEach((r,i) => {
+    const el = document.createElement('div');
+    el.className = 'rule-card';
+    el.id = `rule-card-${i}`;
+    el.style.borderLeftColor = `#${r.col}`;
+    el.innerHTML = `
+      <div class="rule-top">
+        <div class="rule-name">${r.name}</div>
+        <div class="rule-mitre">${r.mitre}</div>
+      </div>
+      <div class="rule-logic">IF ${r.logic}</div>
+      <div class="rule-status">
+        <div class="rule-count" id="rule-count-${i}">0 events</div>
+        <div class="rule-badge rb-watch" id="rule-badge-${i}">WATCH</div>
+      </div>
+    `;
+    body.appendChild(el);
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  ML SCORING
+// ════════════════════════════════════════════════════════════
+const FEATURE_META = {
+  bytes_sent:      { label:'bytes_sent',       max:300000, unit:'bytes' },
+  failed_logins:   { label:'failed_logins',    max:1000,   unit:'attempts' },
+  duration_sec:    { label:'duration_sec',     max:30000,  unit:'seconds' },
+  packets_per_sec: { label:'packets_per_sec',  max:1000,   unit:'pps' },
+  unique_dest_ips: { label:'unique_dest_ips',  max:100,    unit:'IPs' },
+};
+
+function loadMLFeatures(alert) {
+  document.getElementById('mlAlertId').textContent = `▶ ${alert.id} — ${alert.name} (${alert.mitre})`;
+  const bars = document.getElementById('featureBars');
+  bars.innerHTML = '';
+  Object.entries(alert.features).forEach(([key, val]) => {
+    const meta = FEATURE_META[key];
+    const pct  = Math.min((val / meta.max) * 100, 100);
+    const col  = pct > 75 ? '#ef4444' : pct > 45 ? '#eab308' : '#22c55e';
+    bars.innerHTML += `
+      <div class="feat-row">
+        <div class="feat-top">
+          <span class="feat-name">${meta.label}</span>
+          <span class="feat-val" style="color:${col}">${fmtNum(val)} ${meta.unit}</span>
+        </div>
+        <div class="feat-track">
+          <div class="feat-fill" style="width:0%;background:${col}" data-target="${pct}"></div>
+        </div>
+      </div>
+    `;
+  });
+  // Animate bars
+  setTimeout(() => {
+    document.querySelectorAll('.feat-fill').forEach(el => {
+      el.style.width = el.dataset.target + '%';
+    });
+  }, 50);
+}
+
+function runMLScore() {
+  if (!state.selectedAlert) { showToast('Select an alert first!','eab308'); return; }
+  const alert = state.selectedAlert;
+  const btn = document.getElementById('scoreBtn');
+  btn.disabled = true; btn.textContent = '⏳ SCORING...';
+
+  // Simulate ML computation
+  setTimeout(() => {
+    // Compute pseudo anomaly score based on features
+    const f = alert.features;
+    const norm = {
+      bytes_sent: f.bytes_sent / 300000,
+      failed_logins: f.failed_logins / 1000,
+      duration_sec: f.duration_sec / 30000,
+      packets_per_sec: f.packets_per_sec / 1000,
+      unique_dest_ips: f.unique_dest_ips / 100,
+    };
+    // Euclidean distance from "normal" centre
+    const dist = Math.sqrt(Object.values(norm).reduce((s,v) => s + v*v, 0));
+    const anomScore = Math.min(0.3 + dist * 0.6 + Math.random()*0.05, 0.99).toFixed(3);
+    const conf = (85 + Math.random()*10).toFixed(1);
+    const priority = anomScore > 0.8 ? 'P1' : anomScore > 0.65 ? 'P2' : 'P3';
+    const isAnomaly = anomScore > 0.6;
+
+    state.mlResult = { score: parseFloat(anomScore), confidence: parseFloat(conf), priority, isAnomaly };
+    state.mlScored = true;
+
+    // Update display
+    document.getElementById('scoreAnomaly').textContent = anomScore;
+    document.getElementById('scoreAnomaly').style.color = isAnomaly ? '#ef4444' : '#22c55e';
+    document.getElementById('scoreConfidence').textContent = conf + '%';
+    document.getElementById('scoreConfidence').style.color = '#3b82f6';
+    document.getElementById('scorePriority').textContent = priority;
+    document.getElementById('scorePriority').style.color = priority === 'P1' ? '#ef4444' : priority === 'P2' ? '#eab308' : '#22c55e';
+
+    const vb = document.getElementById('verdictBanner');
+    if (isAnomaly) {
+      vb.style.background = 'rgba(239,68,68,.12)';
+      vb.style.border = '1px solid rgba(239,68,68,.3)';
+      vb.style.color = '#ef4444';
+      vb.innerHTML = `🚨 &nbsp; <strong>TRUE POSITIVE</strong> — Anomaly confirmed. Isolation Forest: anomalous region. SOAR response required.`;
+    } else {
+      vb.style.background = 'rgba(34,197,94,.1)';
+      vb.style.border = '1px solid rgba(34,197,94,.3)';
+      vb.style.color = '#22c55e';
+      vb.innerHTML = `✅ &nbsp; <strong>LOW PRIORITY</strong> — Within normal parameters. Logging only. No SOAR action needed.`;
+    }
+
+    drawIsoCanvas(parseFloat(anomScore));
+    document.getElementById('soarBtn').disabled = !isAnomaly;
+
+    // Auto-select playbook
+    if (isAnomaly) {
+      selectPlaybook(PLAYBOOKS[alert.playbook], alert.playbook);
+    }
+
+    btn.disabled = false; btn.textContent = '🤖 SCORE THIS ALERT';
+    addTimelineEvent(alert, anomScore, priority);
+    showToast(`ML verdict: ${isAnomaly ? 'ANOMALY DETECTED' : 'Normal'} — score ${anomScore}`, isAnomaly ? 'ef4444' : '22c55e');
+  }, 1400);
+}
+
+function drawIsoCanvas(score) {
+  const canvas = document.getElementById('isoCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio || 600;
+  canvas.height = canvas.offsetHeight * window.devicePixelRatio || 180;
+  ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+  const W = canvas.offsetWidth, H = canvas.offsetHeight;
+  ctx.clearRect(0,0,W,H);
+
+  // Draw normal distribution of scores
+  const pts = 200;
+  for (let i = 0; i < pts; i++) {
+    const x = (i / pts) * W;
+    const s = i / pts; // score 0-1
+    // Normal cluster 0-0.5, anomaly cluster 0.65-1.0
+    const isNormal = Math.random() > 0.18;
+    const sx = isNormal ? Math.random() * 0.55 : 0.6 + Math.random() * 0.4;
+    const sy = 0.1 + Math.random() * 0.8;
+    ctx.beginPath();
+    ctx.arc(sx * W, sy * H, 2.5, 0, Math.PI*2);
+    ctx.fillStyle = sx > 0.6 ? 'rgba(239,68,68,0.6)' : 'rgba(34,197,94,0.45)';
+    ctx.fill();
+  }
+
+  // Decision boundary
+  ctx.beginPath();
+  ctx.moveTo(W * 0.6, 0); ctx.lineTo(W * 0.6, H);
+  ctx.strokeStyle = 'rgba(234,179,8,0.6)'; ctx.lineWidth = 1.5; ctx.setLineDash([4,4]);
+  ctx.stroke(); ctx.setLineDash([]);
+
+  ctx.fillStyle = 'rgba(234,179,8,0.8)';
+  ctx.font = '9px Space Mono'; ctx.fillText('THRESHOLD', W * 0.61, 14);
+
+  // Current score dot
+  if (score !== null) {
+    const sx = score * W;
+    ctx.beginPath();
+    ctx.arc(sx, H/2, 7, 0, Math.PI*2);
+    ctx.fillStyle = score > 0.6 ? '#ef4444' : '#22c55e';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(sx, H/2, 11, 0, Math.PI*2);
+    ctx.strokeStyle = score > 0.6 ? 'rgba(239,68,68,.5)' : 'rgba(34,197,94,.5)';
+    ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 9px Space Mono';
+    ctx.fillText(score.toFixed(2), sx - 14, H/2 - 14);
+  }
+
+  // Labels
+  ctx.fillStyle = 'rgba(34,197,94,0.7)';
+  ctx.font = '9px Space Mono'; ctx.fillText('NORMAL', 8, H-8);
+  ctx.fillStyle = 'rgba(239,68,68,0.7)';
+  ctx.fillText('ANOMALOUS', W * 0.62, H-8);
+}
+
+// ════════════════════════════════════════════════════════════
+//  PLAYBOOKS
+// ════════════════════════════════════════════════════════════
+function initPlaybooks() {
+  const list = document.getElementById('pbList');
+  PLAYBOOKS.forEach((pb,i) => {
+    const el = document.createElement('div');
+    el.className = 'pb-item';
+    el.id = `pb-item-${i}`;
+    el.innerHTML = `
+      <div class="pb-icon">${pb.icon}</div>
+      <div>
+        <div class="pb-name">${pb.name}</div>
+        <div class="pb-desc">${pb.desc}</div>
+        <div class="pb-trigger" style="color:#${pb.col}">Triggers on: ${pb.trigger}</div>
+      </div>
+    `;
+    el.onclick = () => selectPlaybook(pb, i);
+    list.appendChild(el);
+  });
+}
+
+function selectPlaybook(pb, idx) {
+  state.selectedPlaybook = { pb, idx };
+  document.querySelectorAll('.pb-item').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById(`pb-item-${idx}`);
+  if (el) el.classList.add('active');
+
+  document.getElementById('runnerTitle').textContent = `${pb.icon}  ${pb.name}`;
+  document.getElementById('runBtn').disabled = false;
+
+  // Render steps
+  const list = document.getElementById('stepsList');
+  list.innerHTML = '';
+  pb.steps.forEach((step,i) => {
+    const isLast = i === pb.steps.length - 1;
+    const row = document.createElement('div');
+    row.className = 'step-row';
+    row.innerHTML = `
+      <div class="step-line-col">
+        <div class="step-circle" id="step-circle-${i}">${i+1}</div>
+        ${!isLast ? `<div class="step-connector" id="step-conn-${i}"></div>` : ''}
+      </div>
+      <div class="step-content">
+        <div class="step-name">${step.name}</div>
+        <div class="step-detail">${step.detail}</div>
+        <div id="step-output-${i}"></div>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+async function runPlaybook() {
+  if (!state.selectedPlaybook || state.playbookRunning) return;
+  state.playbookRunning = true;
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true; btn.textContent = '⏳ RUNNING...';
+
+  const { pb } = state.selectedPlaybook;
+  const playbookStart = Date.now();
+
+  for (let i = 0; i < pb.steps.length; i++) {
+    const step = pb.steps[i];
+    const circle = document.getElementById(`step-circle-${i}`);
+    circle.className = 'step-circle running';
+    circle.textContent = '⟳';
+
+    await delay(step.delay);
+
+    circle.className = 'step-circle done';
+    circle.textContent = '✓';
+    if (i < pb.steps.length - 1) {
+      const conn = document.getElementById(`step-conn-${i}`);
+      if (conn) conn.classList.add('done');
+    }
+
+    const outEl = document.getElementById(`step-output-${i}`);
+    outEl.innerHTML = `<div class="step-output ${step.outType}">${step.output}</div>`;
+  }
+
+  const elapsed = ((Date.now() - playbookStart) / 1000).toFixed(1);
+  state.playbookDone = true;
+  state.playbookRunning = false;
+  btn.textContent = '✓ COMPLETE';
+  btn.style.background = '#22c55e';
+
+  // Update report
+  buildReport(pb, elapsed);
+  showToast(`✓ Playbook complete — MTTR: ${elapsed}s`, '22c55e');
+  setTimeout(() => scrollTo('stage-report'), 800);
+
+  // Mark nav stages done
+  document.getElementById('nav-soar').classList.add('done');
+  document.getElementById('nav-report').classList.add('done');
+}
+
+// ════════════════════════════════════════════════════════════
+//  REPORT
+// ════════════════════════════════════════════════════════════
+function initReport() {
+  document.getElementById('reportGrid').innerHTML = `
+    <div class="report-card" style="border-top-color:var(--teal)">
+      <div class="rc-label">INCIDENT STATUS</div>
+      <div class="rc-val" style="color:var(--muted);font-size:22px;">PENDING</div>
+      <div class="rc-sub">Run the full pipeline to generate</div>
+    </div>
+  `;
+}
+
+function buildReport(pb, elapsed) {
+  const alert = state.selectedAlert;
+  const ml    = state.mlResult;
+  const now   = new Date();
+
+  const cards = [
+    { label:'INCIDENT STATUS',   val:'CONTAINED',  sub:'All automated actions completed',    col:'22c55e', size:28 },
+    { label:'MTTR',              val:elapsed+'s',  sub:'Mean Time To Respond — automated',   col:'00e5c3', size:36 },
+    { label:'ML CONFIDENCE',     val:ml?.confidence+'%', sub:'Isolation Forest certainty',   col:'3b82f6', size:36 },
+    { label:'ANOMALY SCORE',     val:ml?.score?.toFixed(3), sub:'Above 0.6 threshold = ALERT', col:'ef4444', size:32 },
+    { label:'PLAYBOOK STEPS',    val:pb.steps.length, sub:'Actions executed automatically',  col:'a855f7', size:42 },
+    { label:'ANALYST TIME USED', val:'0s',          sub:'Fully automated — zero manual work', col:'22c55e', size:36 },
+  ];
+
+  const grid = document.getElementById('reportGrid');
+  grid.innerHTML = '';
+  cards.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'report-card';
+    div.innerHTML = `
+      <div style="height:3px;background:#${c.col};margin:-20px -20px 14px"></div>
+      <div class="rc-label">${c.label}</div>
+      <div class="rc-val" style="color:#${c.col};font-size:${c.size}px">${c.val}</div>
+      <div class="rc-sub">${c.sub}</div>
+    `;
+    grid.appendChild(div);
+  });
+
+  // Timeline
+  const tl = document.getElementById('tlItems');
+  const events = [
+    { time: fmtTime(new Date(state.startTime)), col:'3b82f6', event: `<strong>SIEM</strong> — Log stream started. ${state.alertsGenerated.length} alerts generated from correlation rules.` },
+    { time: fmtTime(new Date(state.startTime.getTime()+8000)), col:'f97316', event: `<strong>SIEM ALERT</strong> — ${alert.id} generated: "${alert.name}" — ${alert.mitre}` },
+    { time: fmtTime(new Date(state.startTime.getTime()+15000)), col:'a855f7', event: `<strong>ML TRIAGE</strong> — Isolation Forest scored alert. Score: ${ml?.score?.toFixed(3)} — TRUE POSITIVE (${ml?.priority})` },
+    { time: fmtTime(new Date(state.startTime.getTime()+18000)), col:'00e5c3', event: `<strong>SOAR</strong> — Playbook "${pb.name}" auto-triggered. ${pb.steps.length} actions executed.` },
+    ...pb.steps.map((s,i) => ({
+      time: fmtTime(new Date(state.startTime.getTime()+20000+i*600)), col:'22c55e',
+      event: `<strong>AUTO-ACTION</strong> — ${s.name}: ${s.output}`
+    })),
+    { time: fmtTime(now), col:'22c55e', event: `<strong>INCIDENT CLOSED</strong> — Threat contained. MTTR: ${elapsed}s. Zero analyst input required.` },
+  ];
+
+  tl.innerHTML = '';
+  events.forEach((ev,i) => {
+    const isLast = i === events.length - 1;
+    const row = document.createElement('div');
+    row.className = 'tl-item';
+    row.innerHTML = `
+      <div class="tl-dot-col">
+        <div class="tl-dot" style="background:#${ev.col}"></div>
+        ${!isLast ? `<div class="tl-line" style="background:rgba(${hexToRgb(ev.col)},.2)"></div>` : ''}
+      </div>
+      <div class="tl-content">
+        <div class="tl-time">${ev.time}</div>
+        <div class="tl-event">${ev.event}</div>
+      </div>
+    `;
+    tl.appendChild(row);
+  });
+}
+
+function addTimelineEvent(alert, score, priority) {
+  document.getElementById('nav-siem').classList.add('done');
+  document.getElementById('nav-ml').classList.add('done');
+}
+
+// ════════════════════════════════════════════════════════════
+//  FULL PIPELINE AUTO-RUN
+// ════════════════════════════════════════════════════════════
+async function startPipeline() {
+  showToast('Pipeline starting — scroll down to watch!', '00e5c3');
+  scrollTo('stage-siem');
+  await delay(3000);
+  // Wait for first alert to appear
+  const waitAlert = () => new Promise(res => {
+    const check = setInterval(() => {
+      if (state.alertsGenerated.length > 0) { clearInterval(check); res(); }
+    }, 400);
+  });
+  await waitAlert();
+  await delay(1000);
+
+  // Select first alert
+  selectAlert(state.alertsGenerated[0]);
+  scrollTo('stage-ml');
+  await delay(1200);
+  runMLScore();
+
+  // Wait for score
+  await delay(2200);
+  scrollTo('stage-soar');
+  await delay(800);
+  runPlaybook();
+}
+
+// ════════════════════════════════════════════════════════════
+//  RESET
+// ════════════════════════════════════════════════════════════
+function resetAll() {
+  if (state.logInterval) clearTimeout(state.logInterval);
+  Object.assign(state, {
+    logsRunning:false, logInterval:null, alertsGenerated:[],
+    selectedAlert:null, mlScored:false, mlResult:null,
+    selectedPlaybook:null, playbookRunning:false, playbookDone:false,
+    pipelineTimeline:[], startTime:null,
+  });
+  logIdx = 0; logCount = 0;
+  RULES.forEach(r => r.count = 0);
+
+  document.getElementById('logBody').innerHTML = '';
+  document.getElementById('alertItems').innerHTML = '';
+  document.getElementById('alertCount').textContent = '0 ALERTS';
+  document.getElementById('rulesBody').innerHTML = '';
+  document.getElementById('featureBars').innerHTML = '';
+  document.getElementById('mlAlertId').textContent = '← Select an alert above first';
+  document.getElementById('scoreAnomaly').textContent = '—';
+  document.getElementById('scoreAnomaly').style.color = 'var(--muted)';
+  document.getElementById('scoreConfidence').textContent = '—';
+  document.getElementById('scorePriority').textContent = '—';
+  const vb = document.getElementById('verdictBanner');
+  vb.style.cssText = 'background:rgba(71,85,105,.1);border:1px solid var(--border);color:var(--muted)';
+  vb.innerHTML = '⬡ &nbsp; Run the ML scorer to see verdict';
+  document.getElementById('soarBtn').disabled = true;
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('runBtn').textContent = '▶ EXECUTE';
+  document.getElementById('runBtn').style.background = '';
+  document.getElementById('runnerTitle').textContent = 'Select a playbook to execute';
+  document.getElementById('stepsList').innerHTML = '';
+  document.getElementById('pbList').innerHTML = '';
+  document.getElementById('tlItems').innerHTML = '<div style="font-family:var(--mono);font-size:11px;color:var(--muted);padding:20px 0;text-align:center;">Complete the pipeline above to generate an incident report.</div>';
+  ['nav-siem','nav-ml','nav-soar','nav-report'].forEach(id => {
+    document.getElementById(id).classList.remove('done','active');
+  });
+  document.getElementById('nav-siem').classList.add('active');
+  drawIsoCanvas(null);
+  initRules();
+  initPlaybooks();
+  initReport();
+  startLogStream();
+  scrollTo('stage-siem');
+  showToast('Pipeline reset — ready to run again', '3b82f6');
+}
+
+// ════════════════════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════════════════════
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function fmtNum(n){ return n >= 1000 ? (n/1000).toFixed(1)+'K' : String(n); }
+function fmtTime(d){ return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+function hexToRgb(hex){ const r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16); return `${r},${g},${b}`; }
+
+let toastTimer;
+function showToast(msg, col='00e5c3') {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastDot').style.background = `#${col}`;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+</script>
+</body>
+</html>

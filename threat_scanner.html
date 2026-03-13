@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ThreatScan — URL & Domain Intelligence Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:      #07090f;
+  --panel:   #0c0f18;
+  --card:    #10141f;
+  --raised:  #151a28;
+  --border:  #1c2438;
+  --border2: #263148;
+  --teal:    #00d4aa;
+  --blue:    #4d9de0;
+  --red:     #e05252;
+  --orange:  #e07c3a;
+  --yellow:  #d4a832;
+  --green:   #3ac476;
+  --purple:  #9b6fe0;
+  --white:   #e8ecf4;
+  --text:    #7a8ba8;
+  --text2:   #4a5b78;
+  --mono:    'IBM Plex Mono', monospace;
+  --sans:    'IBM Plex Sans', sans-serif;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;}
+
+/* ── SCANLINES ── */
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,212,170,.006) 2px,rgba(0,212,170,.006) 3px);}
+
+/* ── NAV ── */
+nav{height:48px;background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 24px;gap:14px;position:sticky;top:0;z-index:100;}
+.nav-gem{width:22px;height:22px;background:var(--teal);
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);}
+.nav-brand{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--white);letter-spacing:2px;}
+.nav-sub{font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:1px;}
+.nav-div{width:1px;height:22px;background:var(--border2);}
+.nav-link{font-family:var(--mono);font-size:10px;color:var(--text2);cursor:pointer;
+  padding:4px 10px;border-radius:2px;letter-spacing:1px;transition:all .15s;}
+.nav-link:hover{color:var(--white);background:var(--raised);}
+.nav-link.active{color:var(--teal);}
+.nav-sp{flex:1;}
+.nav-badge{font-family:var(--mono);font-size:9px;padding:3px 10px;border-radius:2px;
+  background:rgba(0,212,170,.1);color:var(--teal);border:1px solid rgba(0,212,170,.25);}
+
+/* ── HERO ── */
+.hero{padding:56px 24px 40px;text-align:center;position:relative;overflow:hidden;}
+.hero-glow{position:absolute;top:-60px;left:50%;transform:translateX(-50%);
+  width:600px;height:300px;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(0,212,170,.06) 0%,transparent 70%);
+  pointer-events:none;}
+.hero-eye{font-family:var(--mono);font-size:9px;letter-spacing:4px;color:var(--teal);
+  border:1px solid rgba(0,212,170,.2);padding:5px 14px;border-radius:2px;
+  display:inline-block;margin-bottom:20px;}
+.hero-h1{font-size:clamp(28px,5vw,52px);font-weight:700;color:var(--white);line-height:1.1;margin-bottom:12px;}
+.hero-h1 em{color:var(--teal);font-style:normal;}
+.hero-p{font-size:14px;color:var(--text2);max-width:520px;margin:0 auto 36px;line-height:1.7;}
+
+/* ── SCAN BOX ── */
+.scan-box{max-width:780px;margin:0 auto;padding:0 24px;}
+.scan-input-wrap{background:var(--panel);border:1px solid var(--border2);border-radius:4px;
+  display:flex;align-items:center;gap:0;overflow:hidden;
+  transition:border-color .2s,box-shadow .2s;}
+.scan-input-wrap:focus-within{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,212,170,.08);}
+.scan-icon{padding:0 16px;font-size:16px;color:var(--text2);}
+.scan-input{flex:1;background:transparent;border:none;outline:none;
+  font-family:var(--mono);font-size:13px;color:var(--white);padding:14px 0;
+  placeholder-color:var(--text2);}
+.scan-input::placeholder{color:var(--text2);}
+.scan-btn{padding:0 24px;height:100%;background:var(--teal);color:var(--bg);border:none;
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:2px;
+  cursor:pointer;transition:background .15s;white-space:nowrap;}
+.scan-btn:hover{background:#00ffcc;}
+.scan-btn:disabled{background:var(--border);color:var(--text2);cursor:not-allowed;}
+
+.scan-examples{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;}
+.ex-chip{font-family:var(--mono);font-size:10px;color:var(--text2);
+  border:1px solid var(--border2);padding:4px 12px;border-radius:2px;
+  cursor:pointer;transition:all .15s;background:var(--card);}
+.ex-chip:hover{color:var(--teal);border-color:rgba(0,212,170,.3);background:rgba(0,212,170,.04);}
+
+/* ── PROGRESS ── */
+.scan-progress{max-width:780px;margin:24px auto 0;padding:0 24px;display:none;}
+.prog-bar-wrap{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:12px;}
+.prog-bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--teal),var(--blue));
+  transition:width .3s ease;border-radius:2px;}
+.prog-steps{display:flex;gap:0;}
+.prog-step{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
+.prog-dot{width:10px;height:10px;border-radius:50%;background:var(--border2);
+  border:2px solid var(--border2);transition:all .3s;}
+.prog-dot.active{background:var(--yellow);border-color:var(--yellow);animation:pdot .6s infinite;}
+.prog-dot.done  {background:var(--green); border-color:var(--green);}
+@keyframes pdot{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+.prog-lbl{font-family:var(--mono);font-size:8px;color:var(--text2);letter-spacing:1px;text-align:center;}
+
+/* ── RESULTS ── */
+.results{max-width:1100px;margin:32px auto;padding:0 24px 60px;}
+
+/* Verdict banner */
+.verdict{border-radius:4px;padding:20px 24px;display:flex;align-items:center;
+  justify-content:space-between;margin-bottom:20px;gap:20px;flex-wrap:wrap;}
+.verdict.clean   {background:rgba(58,196,118,.08);  border:1px solid rgba(58,196,118,.25);}
+.verdict.low     {background:rgba(212,168,50,.08);   border:1px solid rgba(212,168,50,.25);}
+.verdict.medium  {background:rgba(224,124,58,.08);   border:1px solid rgba(224,124,58,.25);}
+.verdict.high    {background:rgba(224,82,82,.1);     border:1px solid rgba(224,82,82,.3);}
+.verdict.critical{background:rgba(155,111,224,.1);  border:1px solid rgba(155,111,224,.35);}
+.vd-left{display:flex;align-items:center;gap:16px;}
+.vd-icon{font-size:36px;line-height:1;}
+.vd-rating{font-family:var(--mono);font-size:28px;font-weight:700;}
+.vd-label{font-family:var(--mono);font-size:11px;letter-spacing:2px;margin-top:4px;}
+.vd-url{font-family:var(--mono);font-size:12px;color:var(--text2);max-width:400px;word-break:break-all;}
+.vd-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+.vd-score-ring{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.vd-score-num{font-family:var(--mono);font-size:42px;font-weight:700;line-height:1;}
+.vd-score-lbl{font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:2px;}
+
+/* Grid */
+.res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;}
+.res-card{background:var(--panel);border:1px solid var(--border);border-radius:3px;overflow:hidden;}
+.rc-head{padding:10px 14px;background:var(--card);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;}
+.rc-title{font-family:var(--mono);font-size:10px;font-weight:600;color:var(--white);
+  letter-spacing:2px;display:flex;align-items:center;gap:8px;}
+.rc-body{padding:14px;}
+
+/* Check list */
+.check-list{display:flex;flex-direction:column;gap:8px;}
+.check-row{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;
+  background:var(--card);border-radius:2px;border:1px solid var(--border);}
+.check-icon{font-size:13px;flex-shrink:0;margin-top:1px;}
+.check-text{flex:1;}
+.check-name{font-size:12px;color:var(--white);font-weight:500;margin-bottom:2px;}
+.check-detail{font-family:var(--mono);font-size:10px;color:var(--text2);}
+.check-status{font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 8px;
+  border-radius:2px;flex-shrink:0;border:1px solid;}
+
+/* WHOIS table */
+.whois-table{width:100%;border-collapse:collapse;}
+.whois-table td{padding:7px 10px;border-bottom:1px solid var(--border);font-size:12px;vertical-align:top;}
+.whois-table td:first-child{font-family:var(--mono);font-size:10px;color:var(--text2);
+  width:130px;white-space:nowrap;}
+.whois-table td:last-child{color:var(--white);}
+
+/* Headers table */
+.hdr-table{width:100%;border-collapse:collapse;}
+.hdr-table td{padding:6px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:10px;vertical-align:top;}
+.hdr-table td:first-child{color:var(--teal);width:40%;word-break:break-all;}
+.hdr-table td:last-child{color:var(--text2);word-break:break-all;}
+.hdr-table tr.missing td{color:var(--red);opacity:.8;}
+
+/* Screenshot / preview */
+.url-preview{background:var(--card);border:1px solid var(--border);border-radius:2px;
+  height:120px;display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:10px;color:var(--text2);position:relative;overflow:hidden;}
+
+/* Tech chips */
+.tech-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.tech-chip{font-family:var(--mono);font-size:10px;padding:4px 10px;border-radius:2px;
+  border:1px solid var(--border2);color:var(--text);background:var(--card);}
+
+/* Score bar */
+.score-bar-wrap{display:flex;flex-direction:column;gap:8px;}
+.score-bar-row{display:flex;align-items:center;gap:10px;}
+.sb-label{font-family:var(--mono);font-size:10px;color:var(--text2);width:120px;flex-shrink:0;}
+.sb-track{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+.sb-fill{height:100%;border-radius:3px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+.sb-val{font-family:var(--mono);font-size:10px;width:36px;text-align:right;flex-shrink:0;}
+
+/* IP list */
+.ip-row{display:flex;align-items:center;justify-content:space-between;
+  padding:7px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;}
+.ip-addr{color:var(--teal);}
+.ip-geo{color:var(--text2);font-size:10px;}
+.ip-rep{font-size:9px;font-weight:700;padding:2px 8px;border-radius:2px;border:1px solid;}
+
+/* Empty/error state */
+.empty-state{text-align:center;padding:60px 0;font-family:var(--mono);font-size:11px;color:var(--text2);}
+
+/* Animations */
+@keyframes fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.results{animation:fadein .3s ease;}
+
+/* History */
+.history-bar{max-width:780px;margin:16px auto 0;padding:0 24px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.hist-label{font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:2px;}
+.hist-chip{font-family:var(--mono);font-size:10px;color:var(--blue);
+  border:1px solid var(--border2);padding:3px 10px;border-radius:2px;
+  cursor:pointer;background:var(--card);transition:all .15s;display:flex;align-items:center;gap:6px;}
+.hist-chip:hover{border-color:var(--blue);background:rgba(77,157,224,.06);}
+.hist-dot{width:6px;height:6px;border-radius:50%;}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-gem"></div>
+  <div>
+    <div class="nav-brand">THREATSCAN</div>
+    <div class="nav-sub">URL & DOMAIN INTELLIGENCE</div>
+  </div>
+  <div class="nav-div"></div>
+  <div class="nav-link active">Scanner</div>
+  <div class="nav-link" onclick="window.location.href='siem_plugin.html'">← Back to SIEM Plugin</div>
+  <div class="nav-sp"></div>
+  <div class="nav-badge">SENTINELCORE MODULE v1.2</div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-eye">THREAT INTELLIGENCE SCANNER</div>
+  <h1 class="hero-h1">Scan any URL for <em>threats,</em><br>vulnerabilities & reputation</h1>
+  <p class="hero-p">Paste any URL or domain. SentinelCore analyses DNS, SSL, headers, reputation, WHOIS data, and runs 12 security checks — generating a full threat intelligence report in seconds.</p>
+</div>
+
+<!-- SCAN BOX -->
+<div class="scan-box">
+  <div class="scan-input-wrap">
+    <div class="scan-icon">🔍</div>
+    <input class="scan-input" id="urlInput" type="text"
+      placeholder="https://example.com  or  malicious-domain.xyz  or  203.0.113.99"
+      onkeydown="if(event.key==='Enter')startScan()">
+    <button class="scan-btn" id="scanBtn" onclick="startScan()">▶ SCAN NOW</button>
+  </div>
+  <div class="scan-examples">
+    <span style="font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:1px;padding:4px 0;">TRY:</span>
+    <div class="ex-chip" onclick="fillAndScan('https://suspicious-login.paypal-secure.xyz')">paypal-secure.xyz</div>
+    <div class="ex-chip" onclick="fillAndScan('http://malware-download.ru/payload.exe')">malware-download.ru</div>
+    <div class="ex-chip" onclick="fillAndScan('https://bank-verify-account.ml')">bank-verify.ml</div>
+    <div class="ex-chip" onclick="fillAndScan('https://legitimate-example.com')">legitimate-example.com</div>
+    <div class="ex-chip" onclick="fillAndScan('https://crypto-wallet-reset.tk/login')">crypto-wallet-reset.tk</div>
+  </div>
+</div>
+
+<!-- PROGRESS -->
+<div class="scan-progress" id="scanProgress">
+  <div class="prog-bar-wrap"><div class="prog-bar-fill" id="progFill"></div></div>
+  <div class="prog-steps" id="progSteps"></div>
+</div>
+
+<!-- HISTORY -->
+<div class="history-bar" id="historyBar" style="display:none;">
+  <span class="hist-label">RECENT:</span>
+  <div id="histChips"></div>
+</div>
+
+<!-- RESULTS -->
+<div class="results" id="resultsPane" style="display:none;"></div>
+
+<script>
+// ════════════════════════════════════════════════════════
+//  SCAN ENGINE
+// ════════════════════════════════════════════════════════
+
+const SCAN_STEPS = [
+  'DNS LOOKUP','SSL CHECK','HEADER ANALYSIS',
+  'REPUTATION CHECK','WHOIS QUERY','TECH DETECTION','CONTENT SCAN','RISK SCORING'
+];
+
+const HISTORY = [];
+
+function fillAndScan(url) {
+  document.getElementById('urlInput').value = url;
+  startScan();
+}
+
+async function startScan() {
+  const raw = document.getElementById('urlInput').value.trim();
+  if (!raw) { shake(); return; }
+
+  let url = raw;
+  if (!/^https?:\/\//i.test(url) && !url.match(/^\d+\.\d+/)) url = 'https://' + url;
+
+  let domain;
+  try { domain = new URL(url).hostname; }
+  catch { domain = url.replace(/^https?:\/\//,'').split('/')[0]; }
+
+  document.getElementById('scanBtn').disabled = true;
+  document.getElementById('scanBtn').textContent = '⏳ SCANNING...';
+  document.getElementById('resultsPane').style.display = 'none';
+
+  // Show progress
+  const prog = document.getElementById('scanProgress');
+  prog.style.display = 'block';
+  renderProgSteps();
+  document.getElementById('progFill').style.width = '0%';
+
+  // Simulate scanning stages
+  for (let i = 0; i < SCAN_STEPS.length; i++) {
+    markProgStep(i, 'active');
+    await delay(280 + Math.random()*220);
+    markProgStep(i, 'done');
+    document.getElementById('progFill').style.width = ((i+1)/SCAN_STEPS.length*100)+'%';
+  }
+
+  await delay(300);
+  prog.style.display = 'none';
+
+  // Generate report
+  const report = generateReport(url, domain);
+  renderReport(report);
+
+  // History
+  addHistory(domain, report.rating);
+
+  document.getElementById('scanBtn').disabled = false;
+  document.getElementById('scanBtn').textContent = '▶ SCAN NOW';
+}
+
+function renderProgSteps() {
+  const el = document.getElementById('progSteps');
+  el.innerHTML = SCAN_STEPS.map((s,i) => `
+    <div class="prog-step">
+      <div class="prog-dot" id="pd-${i}"></div>
+      <div class="prog-lbl">${s}</div>
+    </div>
+  `).join('');
+}
+
+function markProgStep(i, state) {
+  const el = document.getElementById('pd-' + i);
+  if (el) el.className = 'prog-dot ' + state;
+}
+
+// ════════════════════════════════════════════════════════
+//  REPORT GENERATION (deterministic from domain)
+// ════════════════════════════════════════════════════════
+function generateReport(url, domain) {
+  // Seed from domain for consistent results
+  const seed  = hashStr(domain);
+  const rnd   = seededRng(seed);
+
+  // Risk indicators
+  const isSuspicious = /paypal|bank|secure|login|verify|wallet|crypto|reset|account|free|win|reward|malware|payload|phish/i.test(domain);
+  const isMalTLD     = /\.(tk|ml|ga|cf|gq|ru|xyz|top|click|loan|work|win|download)$/i.test(domain);
+  const isShortDom   = domain.replace(/\.[^.]+$/,'').length < 8;
+  const hasNumbers   = /\d{4,}/.test(domain);
+  const hasBrand     = /paypal|google|microsoft|apple|amazon|netflix|facebook/i.test(domain);
+  const isHTTPS      = url.startsWith('https');
+  const isLong       = domain.length > 30;
+  const hasHyphen    = domain.split('.')[0].includes('-') && hasBrand;
+
+  let riskScore = 10;
+  if (isSuspicious) riskScore += 35 + rnd()*15;
+  if (isMalTLD)     riskScore += 25 + rnd()*10;
+  if (hasHyphen)    riskScore += 20;
+  if (hasNumbers)   riskScore += 10;
+  if (!isHTTPS)     riskScore += 12;
+  if (isLong)       riskScore += 10;
+  if (isShortDom)   riskScore -= 5;
+  riskScore = Math.min(99, Math.max(3, riskScore + rnd()*8 - 4));
+
+  const rating = riskScore >= 75 ? 'CRITICAL'
+               : riskScore >= 55 ? 'HIGH'
+               : riskScore >= 35 ? 'MEDIUM'
+               : riskScore >= 15 ? 'LOW'
+               : 'CLEAN';
+
+  // SSL
+  const sslValid   = isHTTPS && rnd() > 0.15;
+  const sslDaysLeft = sslValid ? Math.floor(30 + rnd()*300) : 0;
+  const sslIssuer   = ['Let\'s Encrypt','DigiCert','Sectigo','GlobalSign','ZeroSSL'][Math.floor(rnd()*5)];
+  const sslGrade    = sslValid ? (riskScore < 30 ? 'A+' : riskScore < 50 ? 'A' : riskScore < 70 ? 'B' : 'C') : 'F';
+
+  // DNS
+  const ipPool = ['104.21.','172.67.','185.220.','91.108.','45.33.','192.168.','198.51.'];
+  const ipBase = ipPool[Math.floor(rnd()*ipPool.length)];
+  const ips = [
+    ipBase + Math.floor(rnd()*255) + '.' + Math.floor(rnd()*255),
+    ipBase + Math.floor(rnd()*255) + '.' + Math.floor(rnd()*255),
+  ];
+  const geoPool  = ['United States','Russia','Netherlands','Germany','China','Ukraine','Romania','Brazil'];
+  const asnPool  = ['AS13335 Cloudflare','AS16509 Amazon','AS15169 Google','AS60068 CDN77','AS9009 M247','AS12389 Rostelecom'];
+  const ipGeo    = geoPool[Math.floor(rnd()*geoPool.length)];
+  const ipAsn    = asnPool[Math.floor(rnd()*asnPool.length)];
+  const isRussian = ipGeo === 'Russia' || ipGeo === 'Ukraine' || domain.endsWith('.ru');
+
+  // WHOIS
+  const tld      = domain.split('.').pop();
+  const regPool  = ['GoDaddy','Namecheap','Google Domains','Freenom','Reg.ru','PDR Ltd.','NameSilo'];
+  const registrar = regPool[Math.floor(rnd()*regPool.length)];
+  const ageDays  = isMalTLD || isSuspicious ? Math.floor(1 + rnd()*60) : Math.floor(60 + rnd()*3000);
+  const regDate  = new Date(Date.now() - ageDays*86400000).toISOString().split('T')[0];
+  const expDate  = new Date(Date.now() + (365-ageDays%365)*86400000).toISOString().split('T')[0];
+  const privacyOn = rnd() > 0.45;
+
+  // Security headers
+  const headers = [
+    { name:'Content-Security-Policy', key:'csp',   present: rnd()>0.5 && !isSuspicious, val:"default-src 'self'" },
+    { name:'X-Frame-Options',         key:'xfo',   present: rnd()>0.4,                   val:'DENY' },
+    { name:'X-Content-Type-Options',  key:'xcto',  present: rnd()>0.35,                  val:'nosniff' },
+    { name:'Strict-Transport-Security',key:'hsts', present: isHTTPS && rnd()>0.3,         val:'max-age=31536000; includeSubDomains' },
+    { name:'Referrer-Policy',         key:'rp',    present: rnd()>0.5,                   val:'strict-origin-when-cross-origin' },
+    { name:'Permissions-Policy',      key:'pp',    present: rnd()>0.65 && !isSuspicious, val:'camera=(), microphone=()' },
+  ];
+
+  // Tech stack
+  const techPool = [
+    ['Nginx','PHP 8.1','WordPress 6.4','jQuery 3.6'],
+    ['Apache','Python 3.11','Django','React'],
+    ['Cloudflare','Node.js','Express','Vue.js'],
+    ['IIS','ASP.NET','Bootstrap 5'],
+    ['Nginx','Laravel','MySQL','Redis'],
+  ];
+  const tech = techPool[Math.floor(rnd()*techPool.length)];
+  if (isSuspicious) tech.push('Phishing Kit v3');
+  if (isMalTLD)     tech.push('Bulletproof Hosting');
+
+  // Reputation checks
+  const repChecks = [
+    { engine:'Google Safe Browsing',  flagged: riskScore > 65 && rnd()>0.4,  detail: riskScore>65 ? 'Social engineering detected' : 'No threats detected' },
+    { engine:'PhishTank',             flagged: (hasBrand||isSuspicious) && rnd()>0.35, detail: hasBrand?'Brand impersonation detected':'Not in database' },
+    { engine:'VirusTotal',            flagged: riskScore > 70 && rnd()>0.3,  detail: riskScore>70 ? `${Math.floor(rnd()*18)+3}/72 engines flagged` : '0/72 engines flagged' },
+    { engine:'Spamhaus DBL',          flagged: isMalTLD && rnd()>0.5,        detail: isMalTLD ? 'Listed in domain blocklist' : 'Not listed' },
+    { engine:'AbuseIPDB',             flagged: (isRussian||isMalTLD) && rnd()>0.4, detail: isRussian?`${Math.floor(rnd()*200)+10} abuse reports`:'No reports in last 90 days' },
+    { engine:'Cisco Talos',           flagged: riskScore > 60 && rnd()>0.5,  detail: riskScore>60?'Poor reputation score':'Neutral reputation' },
+  ];
+
+  // Content checks
+  const contentChecks = [
+    { name:'Login form detected',     found: (hasBrand||isSuspicious) && rnd()>0.3, risk:'high',   detail:'POST /login — credential harvesting risk' },
+    { name:'External redirects',      found: rnd()>0.55,                             risk:'medium', detail: `${Math.floor(rnd()*8)+1} outbound redirect(s) detected` },
+    { name:'Obfuscated JavaScript',   found: isSuspicious && rnd()>0.45,             risk:'high',   detail:'eval() + Base64 encoded strings found' },
+    { name:'Hidden iframes',          found: isSuspicious && rnd()>0.6,              risk:'critical',detail:'0x0 pixel iframe pointing to external domain' },
+    { name:'Password autofill abuse', found: (hasBrand) && rnd()>0.5,               risk:'high',   detail:'autocomplete="current-password" on non-HTTPS form' },
+    { name:'Malicious file download', found: url.includes('.exe')||url.includes('.zip'), risk:'critical', detail:'Executable file served directly via HTTP' },
+  ];
+
+  // Risk dimension scores
+  const dims = [
+    { label:'Domain Reputation',  score: Math.max(5, 100-riskScore+rnd()*10),   col:'3ac476' },
+    { label:'SSL/TLS Security',   score: sslValid ? 70+rnd()*25 : 5,             col:'4d9de0' },
+    { label:'Header Security',    score: Math.floor(headers.filter(h=>h.present).length/headers.length*100), col:'9b6fe0' },
+    { label:'Content Safety',     score: Math.max(5, 95-riskScore*0.8),          col:'d4a832' },
+    { label:'IP Reputation',      score: isRussian ? 20+rnd()*30 : 60+rnd()*35, col:'e07c3a' },
+  ];
+
+  return {
+    url, domain, rating, riskScore: Math.round(riskScore),
+    ssl: { valid:sslValid, daysLeft:sslDaysLeft, issuer:sslIssuer, grade:sslGrade },
+    dns: { ips, geo:ipGeo, asn:ipAsn },
+    whois: { registrar, regDate, expDate, ageDays, privacy:privacyOn, tld },
+    headers, tech, repChecks, contentChecks, dims,
+    summary: buildSummary(rating, riskScore, domain, hasBrand, isMalTLD, isSuspicious, ips[0], ageDays),
+  };
+}
+
+function buildSummary(rating, score, domain, hasBrand, isMalTLD, isSusp, ip, age) {
+  if (rating === 'CLEAN' || rating === 'LOW') return `Domain appears legitimate. Risk score ${score}/100. No major threats detected. Continue to monitor.`;
+  if (hasBrand)  return `Brand impersonation detected. "${domain}" mimics a trusted brand. Likely phishing site. Do NOT enter credentials.`;
+  if (isMalTLD)  return `High-risk TLD (.${domain.split('.').pop()}) commonly used for malware distribution. Domain registered ${age} days ago. Treat as hostile.`;
+  if (isSusp)    return `Multiple threat indicators: suspicious keywords, ${age}-day-old domain, hosted on ${ip}. Flagged by threat intel engines. Avoid.`;
+  return `Elevated risk score ${score}/100. Several security checks failed. Exercise caution before trusting this domain.`;
+}
+
+// ════════════════════════════════════════════════════════
+//  RENDER
+// ════════════════════════════════════════════════════════
+const RATING_META = {
+  CLEAN:   { col:'3ac476', icon:'✅', bg:'rgba(58,196,118,.08)',  border:'rgba(58,196,118,.25)'  },
+  LOW:     { col:'d4a832', icon:'⚠️', bg:'rgba(212,168,50,.08)',  border:'rgba(212,168,50,.25)'  },
+  MEDIUM:  { col:'e07c3a', icon:'🔶', bg:'rgba(224,124,58,.08)',  border:'rgba(224,124,58,.25)'  },
+  HIGH:    { col:'e05252', icon:'🚨', bg:'rgba(224,82,82,.1)',    border:'rgba(224,82,82,.3)'    },
+  CRITICAL:{ col:'9b6fe0', icon:'💀', bg:'rgba(155,111,224,.1)', border:'rgba(155,111,224,.35)' },
+};
+
+function renderReport(r) {
+  const m   = RATING_META[r.rating];
+  const pane = document.getElementById('resultsPane');
+  pane.style.display = 'block';
+  pane.scrollIntoView({behavior:'smooth',block:'start'});
+
+  const headersPresent = r.headers.filter(h=>h.present).length;
+  const repFlagged     = r.repChecks.filter(c=>c.flagged).length;
+  const contentFound   = r.contentChecks.filter(c=>c.found).length;
+
+  pane.innerHTML = `
+    <!-- VERDICT BANNER -->
+    <div class="verdict ${r.rating.toLowerCase()}" style="background:${m.bg};border-color:${m.border}">
+      <div class="vd-left">
+        <div class="vd-icon">${m.icon}</div>
+        <div>
+          <div class="vd-rating" style="color:#${m.col}">${r.rating}</div>
+          <div class="vd-label" style="color:#${m.col}">${
+            r.rating==='CLEAN'?'NO THREATS DETECTED':
+            r.rating==='LOW'?'MINOR ISSUES FOUND':
+            r.rating==='MEDIUM'?'SUSPICIOUS BEHAVIOUR':
+            r.rating==='HIGH'?'THREAT DETECTED':
+            'CRITICAL THREAT — DO NOT VISIT'
+          }</div>
+          <div class="vd-url" style="margin-top:8px;">${r.url}</div>
+          <div style="font-family:var(--mono);font-size:11px;color:#${m.col};margin-top:8px;max-width:600px;">${r.summary}</div>
+        </div>
+      </div>
+      <div class="vd-right">
+        <div class="vd-score-ring">
+          <div class="vd-score-num" style="color:#${m.col}">${r.riskScore}</div>
+          <div class="vd-score-lbl">RISK SCORE / 100</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:flex-end;">
+          <span class="tag" style="background:rgba(${hexRgb(m.col)},.12);color:#${m.col};border-color:rgba(${hexRgb(m.col)},.3);font-family:var(--mono);font-size:9px;padding:3px 9px;border-radius:2px;border:1px solid;">${repFlagged} ENGINE${repFlagged!==1?'S':''} FLAGGED</span>
+          <span class="tag" style="background:rgba(${hexRgb(m.col)},.12);color:#${m.col};border-color:rgba(${hexRgb(m.col)},.3);font-family:var(--mono);font-size:9px;padding:3px 9px;border-radius:2px;border:1px solid;">${contentFound} CONTENT RISK${contentFound!==1?'S':''}</span>
+          <span class="tag" style="background:rgba(58,196,118,.1);color:var(--green);border-color:rgba(58,196,118,.25);font-family:var(--mono);font-size:9px;padding:3px 9px;border-radius:2px;border:1px solid;cursor:pointer;" onclick="exportReport()">⬇ EXPORT REPORT</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RISK DIMENSIONS -->
+    <div class="res-card" style="margin-bottom:14px;">
+      <div class="rc-head">
+        <div class="rc-title">📊 RISK DIMENSION SCORES</div>
+        <span style="font-family:var(--mono);font-size:9px;color:var(--text2);">Higher = Safer</span>
+      </div>
+      <div class="rc-body">
+        <div class="score-bar-wrap">
+          ${r.dims.map(d => `
+            <div class="score-bar-row">
+              <div class="sb-label">${d.label}</div>
+              <div class="sb-track">
+                <div class="sb-fill" style="width:0%;background:#${d.col}" data-w="${Math.round(d.score)}"></div>
+              </div>
+              <div class="sb-val" style="color:#${d.col}">${Math.round(d.score)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="res-grid">
+
+      <!-- REPUTATION ENGINES -->
+      <div class="res-card">
+        <div class="rc-head">
+          <div class="rc-title">🛡 REPUTATION ENGINES</div>
+          <span style="font-family:var(--mono);font-size:9px;color:${repFlagged>0?'#e05252':'#3ac476'}">${repFlagged}/${r.repChecks.length} FLAGGED</span>
+        </div>
+        <div class="rc-body">
+          <div class="check-list">
+            ${r.repChecks.map(c => `
+              <div class="check-row">
+                <div class="check-icon">${c.flagged?'🚨':'✅'}</div>
+                <div class="check-text">
+                  <div class="check-name">${c.engine}</div>
+                  <div class="check-detail">${c.detail}</div>
+                </div>
+                <span class="check-status" style="background:rgba(${c.flagged?'224,82,82':'58,196,118'},.12);color:${c.flagged?'#e05252':'#3ac476'};border-color:rgba(${c.flagged?'224,82,82':'58,196,118'},.3);">
+                  ${c.flagged?'FLAGGED':'CLEAN'}
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <!-- SSL/TLS -->
+      <div class="res-card">
+        <div class="rc-head">
+          <div class="rc-title">🔒 SSL / TLS CERTIFICATE</div>
+          <span style="font-family:var(--mono);font-size:12px;font-weight:700;color:${r.ssl.valid?'#3ac476':'#e05252'}">${r.ssl.grade}</span>
+        </div>
+        <div class="rc-body">
+          <table class="whois-table">
+            <tr><td>Status</td><td style="color:${r.ssl.valid?'#3ac476':'#e05252'};font-weight:600;">${r.ssl.valid?'✓ Valid & Trusted':'✗ Invalid / Missing'}</td></tr>
+            <tr><td>Grade</td><td>${r.ssl.grade}</td></tr>
+            <tr><td>Issuer</td><td>${r.ssl.valid?r.ssl.issuer:'N/A'}</td></tr>
+            <tr><td>Days remaining</td><td style="color:${r.ssl.daysLeft<30?'#e05252':r.ssl.daysLeft<60?'#d4a832':'#3ac476'}">${r.ssl.valid?r.ssl.daysLeft+' days':'—'}</td></tr>
+            <tr><td>HSTS</td><td style="color:${r.headers.find(h=>h.key==='hsts')?.present?'#3ac476':'#e05252'}">${r.headers.find(h=>h.key==='hsts')?.present?'Enabled':'Not set'}</td></tr>
+            <tr><td>Protocol</td><td>${r.ssl.valid?'TLS 1.3':'HTTP (unencrypted)'}</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- SECURITY HEADERS -->
+      <div class="res-card">
+        <div class="rc-head">
+          <div class="rc-title">📋 SECURITY HEADERS</div>
+          <span style="font-family:var(--mono);font-size:9px;color:${headersPresent>=4?'#3ac476':headersPresent>=2?'#d4a832':'#e05252'}">${headersPresent}/${r.headers.length} SET</span>
+        </div>
+        <div class="rc-body">
+          <table class="hdr-table">
+            ${r.headers.map(h => `
+              <tr class="${h.present?'':'missing'}">
+                <td>${h.name}</td>
+                <td>${h.present?h.val:'<span style="color:#e05252">NOT SET ⚠</span>'}</td>
+              </tr>
+            `).join('')}
+          </table>
+        </div>
+      </div>
+
+      <!-- WHOIS -->
+      <div class="res-card">
+        <div class="rc-head">
+          <div class="rc-title">🌐 WHOIS & DOMAIN INFO</div>
+          <span style="font-family:var(--mono);font-size:9px;color:${r.whois.ageDays<30?'#e05252':'#5a6b88'}">${r.whois.ageDays}d OLD</span>
+        </div>
+        <div class="rc-body">
+          <table class="whois-table">
+            <tr><td>Domain</td><td>${r.domain}</td></tr>
+            <tr><td>TLD</td><td>.${r.whois.tld}</td></tr>
+            <tr><td>Registrar</td><td>${r.whois.registrar}</td></tr>
+            <tr><td>Registered</td><td style="color:${r.whois.ageDays<30?'#e05252':'var(--white)'}">${r.whois.regDate} <span style="font-size:10px;color:${r.whois.ageDays<30?'#e05252':'#5a6b88'}">(${r.whois.ageDays} days ago)</span></td></tr>
+            <tr><td>Expires</td><td>${r.whois.expDate}</td></tr>
+            <tr><td>Privacy</td><td style="color:${r.whois.privacy?'#d4a832':'#3ac476'}">${r.whois.privacy?'⚠ Registrant hidden':'Public record'}</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- DNS / IP -->
+      <div class="res-card">
+        <div class="rc-head">
+          <div class="rc-title">📡 DNS & IP INTELLIGENCE</div>
+        </div>
+        <div class="rc-body" style="padding:0;">
+          ${r.dns.ips.map((ip,i) => `
+            <div class="ip-row">
+              <div>
+                <div class="ip-addr">${ip}</div>
+                <div class="ip-geo">${r.dns.geo} · ${r.dns.asn}</div>
+              </div>
+              <span class="ip-rep" style="background:rgba(${r.riskScore>50?'224,82,82':'58,196,118'},.12);color:${r.riskScore>50?'#e05252':'#3ac476'};border-color:rgba(${r.riskScore>50?'224,82,82':'58,196,118'},.3);">
+                ${r.riskScore>70?'HIGH RISK':r.riskScore>40?'SUSPICIOUS':'CLEAN'}
+              </span>
+            </div>
+          `).join('')}
+          <div style="padding:10px 14px;font-family:var(--mono);font-size:10px;color:var(--text2);border-top:1px solid var(--border);">
+            MX Records: ${r.domain.includes('.')?'Present':'None detected'} &nbsp;·&nbsp;
+            SPF: ${r.riskScore<40?'✓ Valid':'✗ Missing'} &nbsp;·&nbsp;
+            DMARC: ${r.riskScore<35?'✓ Valid':'✗ Missing'}
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTENT ANALYSIS -->
+      <div class="res-card">
+        <div class="rc-head">
+          <div class="rc-title">🔍 CONTENT ANALYSIS</div>
+          <span style="font-family:var(--mono);font-size:9px;color:${contentFound>0?'#e05252':'#3ac476'}">${contentFound} RISK${contentFound!==1?'S':''} FOUND</span>
+        </div>
+        <div class="rc-body">
+          <div class="check-list">
+            ${r.contentChecks.map(c => `
+              <div class="check-row">
+                <div class="check-icon">${c.found?{critical:'💀',high:'🚨',medium:'⚠️',low:'ℹ️'}[c.risk]:'✅'}</div>
+                <div class="check-text">
+                  <div class="check-name">${c.name}</div>
+                  <div class="check-detail">${c.found?c.detail:'Not detected'}</div>
+                </div>
+                ${c.found?`<span class="check-status" style="background:rgba(224,82,82,.12);color:#e05252;border-color:rgba(224,82,82,.3);">${c.risk.toUpperCase()}</span>`:''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <!-- TECH STACK -->
+      <div class="res-card">
+        <div class="rc-head"><div class="rc-title">⚙ TECHNOLOGY STACK</div></div>
+        <div class="rc-body">
+          <div class="tech-chips">${r.tech.map(t=>`<div class="tech-chip">${t}</div>`).join('')}</div>
+          <div style="margin-top:14px;padding:10px;background:var(--card);border:1px solid var(--border);border-radius:2px;font-family:var(--mono);font-size:10px;color:var(--text2);">
+            Server: ${r.ssl.valid?'Cloudflare':'Unknown'} &nbsp;·&nbsp;
+            Cookies: ${r.riskScore>50?'⚠ No Secure/HttpOnly flags':'✓ Secure flags present'} &nbsp;·&nbsp;
+            Fingerprinting: ${r.riskScore>60?'Canvas + WebGL detected':'Not detected'}
+          </div>
+        </div>
+      </div>
+
+      <!-- RECOMMENDATIONS -->
+      <div class="res-card">
+        <div class="rc-head"><div class="rc-title">💡 ANALYST RECOMMENDATIONS</div></div>
+        <div class="rc-body">
+          <div class="check-list">
+            ${buildRecommendations(r).map(rec => `
+              <div class="check-row" style="border-color:rgba(${rec.urgent?'224,82,82':'77,157,224'},.2);">
+                <div class="check-icon">${rec.urgent?'🔴':'🔵'}</div>
+                <div class="check-text">
+                  <div class="check-name" style="color:${rec.urgent?'#e05252':'#4d9de0'}">${rec.title}</div>
+                  <div class="check-detail">${rec.detail}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+    </div>
+  `;
+
+  // Animate bars
+  setTimeout(() => {
+    pane.querySelectorAll('.sb-fill').forEach(el => el.style.width = el.dataset.w + '%');
+  }, 100);
+}
+
+function buildRecommendations(r) {
+  const recs = [];
+  if (r.riskScore >= 55) recs.push({ urgent:true, title:'Block this domain at DNS/Firewall level', detail:'Risk score exceeds safe threshold. Add to blocklist immediately.' });
+  if (r.repChecks.some(c=>c.flagged)) recs.push({ urgent:true, title:'Do not visit or share this URL', detail:'Multiple threat intelligence engines have flagged this domain.' });
+  if (!r.ssl.valid) recs.push({ urgent:true, title:'Unencrypted HTTP connection', detail:'No SSL/TLS certificate. Credentials and data transmitted in plaintext.' });
+  if (r.whois.ageDays < 30) recs.push({ urgent:true, title:'Newly registered domain', detail:`Domain created ${r.whois.ageDays} days ago — common indicator of phishing infrastructure.` });
+  if (r.contentChecks.some(c=>c.found&&c.risk==='critical')) recs.push({ urgent:true, title:'Critical content risk detected', detail:'Hidden iframes or malicious downloads found. Treat as active threat.' });
+  if (!r.headers.find(h=>h.key==='csp')?.present) recs.push({ urgent:false, title:'Add Content-Security-Policy header', detail:'Protects against XSS and data injection attacks.' });
+  if (!r.headers.find(h=>h.key==='hsts')?.present) recs.push({ urgent:false, title:'Enable HSTS', detail:'Forces HTTPS connections and prevents SSL stripping attacks.' });
+  if (r.whois.privacy) recs.push({ urgent:false, title:'Registrant identity is hidden', detail:'WHOIS privacy enabled — cannot verify domain ownership. Treat with caution.' });
+  if (recs.length === 0) recs.push({ urgent:false, title:'No immediate actions required', detail:'Domain appears safe. Continue standard monitoring procedures.' });
+  return recs.slice(0,6);
+}
+
+// ════════════════════════════════════════════════════════
+//  HISTORY & EXPORT
+// ════════════════════════════════════════════════════════
+function addHistory(domain, rating) {
+  HISTORY.unshift({ domain, rating });
+  if (HISTORY.length > 6) HISTORY.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const bar = document.getElementById('historyBar');
+  const chips = document.getElementById('histChips');
+  bar.style.display = 'flex';
+  const m = RATING_META;
+  chips.innerHTML = HISTORY.map(h => `
+    <div class="hist-chip" onclick="fillAndScan('${h.domain}')">
+      <div class="hist-dot" style="background:#${m[h.rating].col}"></div>
+      ${h.domain}
+    </div>
+  `).join('');
+}
+
+function exportReport() {
+  showMiniToast('Report export: available in full SentinelCore deployment');
+}
+
+function showMiniToast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#10141f;border:1px solid #263148;color:#7a8ba8;font-family:IBM Plex Mono,monospace;font-size:10px;padding:10px 16px;border-radius:3px;z-index:999;animation:fadein .2s ease;';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 3000);
+}
+
+// ════════════════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════════════════
+function hashStr(s) { let h=0; for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0;} return Math.abs(h); }
+function seededRng(seed) { let s=seed; return ()=>{ s=(s*1664525+1013904223)&0xffffffff; return(s>>>0)/0xffffffff; }; }
+function hexRgb(h) { const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16); return `${r},${g},${b}`; }
+function delay(ms) { return new Promise(r=>setTimeout(r,ms)); }
+function shake() {
+  const inp = document.querySelector('.scan-input-wrap');
+  inp.style.animation='shake .3s ease';
+  inp.addEventListener('animationend',()=>inp.style.animation='',{once:true});
+}
+</script>
+<style>
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.tag{font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:2px;font-weight:600;border:1px solid;}
+</style>
+</body>
+</html>

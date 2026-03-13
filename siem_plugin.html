@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentinelCore — SIEM Plugin</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════
+   DESIGN: Industrial/Utilitarian — authentic SOC
+   aesthetic. Dense information, zero decoration.
+   IBM Plex for that real enterprise product feel.
+═══════════════════════════════════════════════ */
+:root {
+  --bg:       #0a0b0e;
+  --panel:    #0f1117;
+  --card:     #13161e;
+  --raised:   #181c26;
+  --border:   #1f2535;
+  --border2:  #2a3245;
+  --teal:     #00d4aa;
+  --teal-d:   #009e80;
+  --blue:     #4d9de0;
+  --blue-d:   #2563b0;
+  --red:      #e05252;
+  --red-d:    #b03030;
+  --orange:   #e07c3a;
+  --yellow:   #d4a832;
+  --green:    #3ac476;
+  --purple:   #9b6fe0;
+  --white:    #e8ecf4;
+  --text:     #8a9bb8;
+  --text2:    #5a6b88;
+  --mono:     'IBM Plex Mono', monospace;
+  --sans:     'IBM Plex Sans', sans-serif;
+  --sidebar:  220px;
+  --topbar:   44px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;display:flex;flex-direction:column;}
+
+/* ─── TOPBAR ─────────────────────────────────── */
+.topbar{height:var(--topbar);background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:16px;flex-shrink:0;z-index:50;}
+.tb-logo{display:flex;align-items:center;gap:8px;margin-right:8px;}
+.tb-logo-mark{width:24px;height:24px;background:var(--teal);clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.tb-logo-text{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--white);letter-spacing:2px;}
+.tb-logo-ver{font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:1px;}
+.tb-divider{width:1px;height:24px;background:var(--border2);}
+.tb-breadcrumb{font-family:var(--mono);font-size:10px;color:var(--text2);}
+.tb-breadcrumb span{color:var(--text);}
+.tb-spacer{flex:1;}
+.tb-status{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;color:var(--text2);}
+.tb-status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:live-pulse 2s infinite;}
+@keyframes live-pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(58,196,118,.5)}50%{opacity:.7;box-shadow:0 0 0 5px rgba(58,196,118,0)}}
+.tb-pill{padding:3px 10px;border-radius:2px;font-family:var(--mono);font-size:9px;font-weight:600;
+  letter-spacing:1px;border:1px solid;}
+.tb-pill.critical{background:rgba(224,82,82,.12);color:var(--red);border-color:rgba(224,82,82,.3);}
+.tb-pill.active{background:rgba(0,212,170,.1);color:var(--teal);border-color:rgba(0,212,170,.25);}
+.tb-time{font-family:var(--mono);font-size:10px;color:var(--text2);}
+.tb-action-btn{padding:5px 12px;background:var(--raised);color:var(--text);
+  border:1px solid var(--border2);border-radius:2px;font-family:var(--mono);font-size:10px;
+  cursor:pointer;transition:all .15s;letter-spacing:1px;}
+.tb-action-btn:hover{background:var(--card);color:var(--white);}
+.tb-action-btn.run{background:var(--teal);color:var(--bg);border-color:var(--teal);font-weight:700;}
+.tb-action-btn.run:hover{background:#00ffcc;}
+
+/* ─── LAYOUT ─────────────────────────────────── */
+.app-body{display:flex;flex:1;overflow:hidden;}
+
+/* ─── SIDEBAR ────────────────────────────────── */
+.sidebar{width:var(--sidebar);background:var(--panel);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;}
+.sidebar::-webkit-scrollbar{width:3px;}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border2);}
+.sb-section{padding:12px 0;}
+.sb-section+.sb-section{border-top:1px solid var(--border);}
+.sb-heading{padding:4px 16px 8px;font-family:var(--mono);font-size:9px;font-weight:600;
+  color:var(--text2);letter-spacing:3px;text-transform:uppercase;}
+.sb-item{padding:8px 16px;display:flex;align-items:center;gap:10px;cursor:pointer;
+  transition:all .15s;border-left:2px solid transparent;position:relative;}
+.sb-item:hover{background:rgba(255,255,255,.02);color:var(--white);}
+.sb-item.active{background:rgba(0,212,170,.06);border-left-color:var(--teal);color:var(--white);}
+.sb-icon{font-size:13px;width:16px;text-align:center;flex-shrink:0;}
+.sb-label{font-size:12px;font-weight:500;}
+.sb-badge{margin-left:auto;font-family:var(--mono);font-size:9px;padding:2px 6px;
+  border-radius:2px;background:rgba(224,82,82,.15);color:var(--red);border:1px solid rgba(224,82,82,.25);}
+.sb-badge.green{background:rgba(58,196,118,.1);color:var(--green);border-color:rgba(58,196,118,.2);}
+
+.sb-kpi-row{padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.sb-kpi{background:var(--card);border:1px solid var(--border);border-radius:2px;padding:8px 10px;}
+.sb-kpi-val{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--white);line-height:1;}
+.sb-kpi-lbl{font-family:var(--mono);font-size:8px;color:var(--text2);margin-top:4px;letter-spacing:1px;}
+
+/* ─── MAIN ───────────────────────────────────── */
+.main{flex:1;overflow-y:auto;background:var(--bg);}
+.main::-webkit-scrollbar{width:4px;}
+.main::-webkit-scrollbar-thumb{background:var(--border);}
+
+/* ─── VIEWS ──────────────────────────────────── */
+.view{display:none;padding:20px;}
+.view.active{display:block;}
+
+/* ─── PANEL COMPONENTS ───────────────────────── */
+.pane{background:var(--panel);border:1px solid var(--border);border-radius:3px;overflow:hidden;margin-bottom:16px;}
+.pane-header{padding:10px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--card);}
+.pane-title{font-family:var(--mono);font-size:10px;font-weight:600;color:var(--white);letter-spacing:2px;display:flex;align-items:center;gap:8px;}
+.pane-body{padding:14px 16px;}
+.pane-actions{display:flex;gap:6px;}
+
+.tag{font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:2px;font-weight:600;border:1px solid;}
+.tag-red   {background:rgba(224,82,82,.12); color:var(--red);   border-color:rgba(224,82,82,.3);}
+.tag-orange{background:rgba(224,124,58,.12);color:var(--orange);border-color:rgba(224,124,58,.3);}
+.tag-yellow{background:rgba(212,168,50,.12);color:var(--yellow);border-color:rgba(212,168,50,.3);}
+.tag-green {background:rgba(58,196,118,.1); color:var(--green); border-color:rgba(58,196,118,.25);}
+.tag-teal  {background:rgba(0,212,170,.1);  color:var(--teal);  border-color:rgba(0,212,170,.25);}
+.tag-blue  {background:rgba(77,157,224,.1); color:var(--blue);  border-color:rgba(77,157,224,.25);}
+.tag-purple{background:rgba(155,111,224,.1);color:var(--purple);border-color:rgba(155,111,224,.25);}
+
+/* Btn inside panel */
+.btn{padding:6px 14px;border-radius:2px;font-family:var(--mono);font-size:10px;
+  font-weight:600;letter-spacing:1px;cursor:pointer;border:1px solid;transition:all .15s;}
+.btn-teal{background:var(--teal);color:var(--bg);border-color:var(--teal);}
+.btn-teal:hover{background:#00ffcc;}
+.btn-teal:disabled{background:var(--border);color:var(--text2);cursor:not-allowed;border-color:var(--border);}
+.btn-ghost{background:transparent;color:var(--text);border-color:var(--border2);}
+.btn-ghost:hover{background:var(--raised);color:var(--white);}
+.btn-red{background:rgba(224,82,82,.15);color:var(--red);border-color:rgba(224,82,82,.3);}
+.btn-red:hover{background:rgba(224,82,82,.25);}
+
+/* ═══════════════════════════════════════════════
+   VIEW 1 — OVERVIEW
+═══════════════════════════════════════════════ */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px;}
+.kpi-card{background:var(--panel);border:1px solid var(--border);border-radius:3px;
+  padding:14px 16px;position:relative;overflow:hidden;}
+.kpi-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.kpi-card.c1::after{background:var(--red);}
+.kpi-card.c2::after{background:var(--orange);}
+.kpi-card.c3::after{background:var(--teal);}
+.kpi-card.c4::after{background:var(--green);}
+.kpi-card.c5::after{background:var(--purple);}
+.kpi-val{font-family:var(--mono);font-size:32px;font-weight:700;color:var(--white);line-height:1;margin-bottom:6px;}
+.kpi-lbl{font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:1px;}
+.kpi-delta{font-family:var(--mono);font-size:9px;margin-top:6px;}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+
+/* Alert table */
+.atbl{width:100%;border-collapse:collapse;}
+.atbl th{font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:2px;
+  padding:6px 10px;border-bottom:1px solid var(--border);text-align:left;background:var(--card);}
+.atbl td{padding:8px 10px;border-bottom:1px solid var(--border);font-size:12px;vertical-align:middle;}
+.atbl tr{transition:background .1s;cursor:pointer;}
+.atbl tr:hover td{background:rgba(255,255,255,.02);}
+.atbl tr.selected td{background:rgba(0,212,170,.05);}
+.td-id{font-family:var(--mono);font-size:10px;color:var(--teal);}
+.td-name{color:var(--white);font-weight:500;}
+.td-mitre{font-family:var(--mono);font-size:9px;color:var(--purple);}
+.td-src{font-family:var(--mono);font-size:10px;color:var(--text2);}
+.td-time{font-family:var(--mono);font-size:10px;color:var(--text2);}
+.td-actions{display:flex;gap:4px;}
+
+/* Mini chart */
+.mini-chart{height:48px;display:flex;align-items:flex-end;gap:2px;padding:4px 0;}
+.mini-bar{flex:1;border-radius:1px;transition:height .3s;min-width:4px;}
+
+/* ═══════════════════════════════════════════════
+   VIEW 2 — ML TRIAGE
+═══════════════════════════════════════════════ */
+.ml-grid{display:grid;grid-template-columns:1fr 1.5fr;gap:16px;}
+
+.feat-table{width:100%;border-collapse:collapse;}
+.feat-table td{padding:7px 10px;border-bottom:1px solid var(--border);}
+.ft-name{font-family:var(--mono);font-size:10px;color:var(--teal);}
+.ft-val {font-family:var(--mono);font-size:10px;color:var(--white);text-align:right;}
+.ft-bar-cell{width:100px;}
+.ft-track{height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+.ft-fill{height:100%;border-radius:2px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+
+.score-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0;}
+.score-cell{background:var(--card);border:1px solid var(--border);border-radius:2px;
+  padding:12px;text-align:center;}
+.sc-val{font-family:var(--mono);font-size:24px;font-weight:700;line-height:1;}
+.sc-lbl{font-family:var(--mono);font-size:8px;color:var(--text2);letter-spacing:1px;margin-top:5px;}
+
+.scatter-plot{height:180px;background:var(--card);border:1px solid var(--border);border-radius:2px;
+  position:relative;overflow:hidden;margin:12px 0;}
+.sp-canvas{width:100%;height:100%;}
+.sp-label{position:absolute;font-family:var(--mono);font-size:8px;color:var(--text2);}
+
+.verdict-row{padding:10px 14px;border-radius:2px;display:flex;align-items:center;gap:10px;
+  font-family:var(--mono);font-size:11px;margin-top:8px;}
+
+/* ═══════════════════════════════════════════════
+   VIEW 3 — SOAR PLAYBOOKS
+═══════════════════════════════════════════════ */
+.soar-grid{display:grid;grid-template-columns:280px 1fr;gap:16px;}
+
+.pb-entry{padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer;
+  transition:all .15s;border-left:3px solid transparent;}
+.pb-entry:hover{background:rgba(255,255,255,.02);}
+.pb-entry.active{background:rgba(0,212,170,.05);border-left-color:var(--teal);}
+.pb-entry-name{font-size:12px;font-weight:600;color:var(--white);margin-bottom:3px;}
+.pb-entry-meta{font-family:var(--mono);font-size:9px;color:var(--text2);}
+
+.steps-container{padding:16px;}
+.step{display:flex;gap:14px;margin-bottom:0;}
+.step-spine{display:flex;flex-direction:column;align-items:center;}
+.step-node{width:28px;height:28px;border-radius:50%;border:2px solid var(--border2);
+  background:var(--card);display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:10px;color:var(--text2);flex-shrink:0;
+  transition:all .35s;}
+.step-node.running{border-color:var(--yellow);background:rgba(212,168,50,.1);color:var(--yellow);
+  animation:node-pulse .7s ease-in-out infinite;}
+.step-node.done  {border-color:var(--green);background:rgba(58,196,118,.1);color:var(--green);}
+.step-node.fail  {border-color:var(--red);background:rgba(224,82,82,.1);color:var(--red);}
+@keyframes node-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+.step-wire{width:2px;flex:1;background:var(--border);min-height:16px;margin:3px 0;transition:background .4s;}
+.step-wire.done{background:var(--green);}
+.step-body{padding-bottom:18px;flex:1;}
+.step-title{font-size:12px;font-weight:600;color:var(--white);margin-bottom:3px;}
+.step-desc{font-size:11px;color:var(--text2);line-height:1.5;}
+.step-result{margin-top:8px;padding:7px 11px;background:var(--card);border-radius:2px;
+  font-family:var(--mono);font-size:10px;border-left:2px solid;animation:fade-up .25s ease;}
+@keyframes fade-up{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.sr-ok  {border-color:var(--green); color:var(--green);}
+.sr-warn{border-color:var(--yellow);color:var(--yellow);}
+.sr-info{border-color:var(--blue);  color:var(--blue);}
+
+/* ═══════════════════════════════════════════════
+   VIEW 4 — INCIDENT REPORT
+═══════════════════════════════════════════════ */
+.report-header-card{background:var(--panel);border:1px solid var(--border);border-radius:3px;
+  padding:20px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;}
+.rhc-left{display:flex;flex-direction:column;gap:6px;}
+.rhc-id{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--white);}
+.rhc-name{font-size:15px;font-weight:600;color:var(--teal);}
+.rhc-meta{font-family:var(--mono);font-size:10px;color:var(--text2);display:flex;gap:16px;}
+.rhc-status{padding:8px 20px;border-radius:2px;font-family:var(--mono);font-size:13px;
+  font-weight:700;letter-spacing:2px;}
+.rhc-status.contained{background:rgba(58,196,118,.1);color:var(--green);border:1px solid rgba(58,196,118,.3);}
+.rhc-status.open{background:rgba(224,82,82,.1);color:var(--red);border:1px solid rgba(224,82,82,.3);}
+
+.metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+.metric-card{background:var(--panel);border:1px solid var(--border);border-radius:3px;
+  padding:14px 16px;border-top:2px solid;}
+.mc-val{font-family:var(--mono);font-size:28px;font-weight:700;line-height:1;margin-bottom:5px;}
+.mc-lbl{font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:1px;}
+
+.timeline-list{display:flex;flex-direction:column;}
+.tl-row{display:flex;gap:14px;}
+.tl-spine{display:flex;flex-direction:column;align-items:center;}
+.tl-node{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+.tl-wire{width:1px;flex:1;min-height:14px;margin:2px 0;}
+.tl-entry{padding-bottom:14px;flex:1;}
+.tl-ts{font-family:var(--mono);font-size:9px;color:var(--text2);margin-bottom:3px;}
+.tl-evt{font-size:12px;color:var(--text);}
+.tl-evt strong{color:var(--white);}
+
+/* ═══════════════════════════════════════════════
+   VIEW 5 — SETTINGS
+═══════════════════════════════════════════════ */
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.setting-row{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 0;border-bottom:1px solid var(--border);}
+.setting-label{font-size:12px;color:var(--white);font-weight:500;}
+.setting-desc{font-size:11px;color:var(--text2);margin-top:2px;}
+.toggle{width:36px;height:20px;background:var(--border2);border-radius:10px;
+  cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;}
+.toggle.on{background:var(--teal);}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;
+  background:var(--white);border-radius:50%;transition:left .2s;}
+.toggle.on::after{left:19px;}
+.select-input{background:var(--card);border:1px solid var(--border2);color:var(--white);
+  padding:5px 10px;border-radius:2px;font-family:var(--mono);font-size:11px;cursor:pointer;}
+
+/* ─── LOG TERMINAL ───────────────────────────── */
+.log-terminal{background:var(--card);border:1px solid var(--border);border-radius:2px;overflow:hidden;}
+.lt-bar{background:var(--raised);padding:7px 12px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;}
+.lt-title{font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:2px;}
+.lt-live{font-family:var(--mono);font-size:9px;color:var(--red);
+  border:1px solid rgba(224,82,82,.3);padding:1px 7px;border-radius:2px;
+  margin-left:auto;animation:blink 1.2s infinite;}
+@keyframes blink{0%,100%{opacity:1}60%{opacity:.3}}
+.lt-body{height:220px;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:2px;}
+.lt-body::-webkit-scrollbar{width:3px;}
+.lt-body::-webkit-scrollbar-thumb{background:var(--border2);}
+.log-line{font-family:var(--mono);font-size:10px;display:flex;gap:8px;
+  animation:log-in .2s ease-out;}
+@keyframes log-in{from{opacity:0;transform:translateX(-4px)}to{opacity:1}}
+.ll-ts{color:var(--text2);flex-shrink:0;}
+.ll-msg{color:var(--text);}
+.ll-msg.warn{color:var(--yellow);}
+.ll-msg.crit{color:var(--red);}
+.ll-msg.ok  {color:var(--green);}
+
+/* ─── SPARKLINE ──────────────────────────────── */
+.sparkline{height:32px;}
+
+/* scrollbar global */
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* TOAST */
+.toast{position:fixed;bottom:20px;right:20px;z-index:999;
+  background:var(--card);border:1px solid var(--border2);border-radius:3px;
+  padding:10px 16px;font-family:var(--mono);font-size:10px;letter-spacing:.5px;
+  display:flex;align-items:center;gap:8px;
+  transform:translateY(60px);opacity:0;transition:all .25s;pointer-events:none;max-width:340px;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast-pip{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+
+/* fade-in */
+@keyframes view-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.view.active{animation:view-in .2s ease;}
+</style>
+</head>
+<body>
+
+<!-- ══ TOPBAR ═══════════════════════════════════════════ -->
+<div class="topbar">
+  <div class="tb-logo">
+    <div class="tb-logo-mark"></div>
+    <div>
+      <div class="tb-logo-text">SENTINELCORE</div>
+      <div class="tb-logo-ver">SIEM PLUGIN v2.4.1</div>
+    </div>
+  </div>
+  <div class="tb-divider"></div>
+  <div class="tb-breadcrumb">Apps &gt; <span>Security Automation Suite</span> &gt; <span id="breadcrumbPage">Overview</span></div>
+  <div class="tb-spacer"></div>
+  <div class="tb-status"><div class="tb-status-dot"></div>LIVE</div>
+  <div class="tb-pill critical" id="topAlertCount">4 CRITICAL</div>
+  <div class="tb-pill active">ML ACTIVE</div>
+  <div class="tb-time" id="topTime">--:--:--</div>
+  <button class="tb-action-btn run" onclick="runFullPipeline()">▶ RUN PIPELINE</button>
+  <button class="tb-action-btn" onclick="resetAll()">↺ RESET</button>
+</div>
+
+<!-- ══ BODY ══════════════════════════════════════════════ -->
+<div class="app-body">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sb-section">
+      <div class="sb-heading">PIPELINE</div>
+      <div class="sb-item active" id="nav-overview" onclick="showView('overview')">
+        <div class="sb-icon">⬡</div>
+        <div class="sb-label">Overview</div>
+        <div class="sb-badge" id="badge-alerts">4</div>
+      </div>
+      <div class="sb-item" id="nav-ml" onclick="showView('ml')">
+        <div class="sb-icon">🤖</div>
+        <div class="sb-label">ML Triage</div>
+      </div>
+      <div class="sb-item" id="nav-soar" onclick="showView('soar')">
+        <div class="sb-icon">⚡</div>
+        <div class="sb-label">SOAR Playbooks</div>
+      </div>
+      <div class="sb-item" id="nav-report" onclick="showView('report')">
+        <div class="sb-icon">📋</div>
+        <div class="sb-label">Incident Report</div>
+      </div>
+    </div>
+    <div class="sb-section">
+      <div class="sb-heading">TOOLS</div>
+      <div class="sb-item" id="nav-scanner" onclick="showView('scanner')">
+        <div class="sb-icon">🔍</div>
+        <div class="sb-label">Threat Scanner</div>
+        <div class="sb-badge green">NEW</div>
+      </div>
+      <div class="sb-item" onclick="showView('settings')">
+        <div class="sb-icon">⚙</div>
+        <div class="sb-label">Settings</div>
+      </div>
+      <div class="sb-item">
+        <div class="sb-icon">📡</div>
+        <div class="sb-label">Integrations</div>
+        <div class="sb-badge green">8 ON</div>
+      </div>
+      <div class="sb-item">
+        <div class="sb-icon">📊</div>
+        <div class="sb-label">Analytics</div>
+      </div>
+    </div>
+    <div class="sb-section">
+      <div class="sb-heading">LIVE KPIs</div>
+      <div class="sb-kpi-row">
+        <div class="sb-kpi">
+          <div class="sb-kpi-val" id="kpi-eps" style="color:var(--teal)">847</div>
+          <div class="sb-kpi-lbl">EPS</div>
+        </div>
+        <div class="sb-kpi">
+          <div class="sb-kpi-val" id="kpi-open" style="color:var(--red)">4</div>
+          <div class="sb-kpi-lbl">OPEN</div>
+        </div>
+        <div class="sb-kpi">
+          <div class="sb-kpi-val" id="kpi-mttr" style="color:var(--green)">4.7s</div>
+          <div class="sb-kpi-lbl">MTTR</div>
+        </div>
+        <div class="sb-kpi">
+          <div class="sb-kpi-val" id="kpi-fp" style="color:var(--yellow)">2%</div>
+          <div class="sb-kpi-lbl">FP RATE</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+
+    <!-- ══ VIEW: OVERVIEW ══════════════════════════════ -->
+    <div class="view active" id="view-overview">
+      <!-- KPI row -->
+      <div class="kpi-row">
+        <div class="kpi-card c1">
+          <div class="kpi-val" style="color:var(--red)" id="ov-open">4</div>
+          <div class="kpi-lbl">OPEN ALERTS</div>
+          <div class="kpi-delta" style="color:var(--red)">↑ 2 from last hour</div>
+        </div>
+        <div class="kpi-card c2">
+          <div class="kpi-val" style="color:var(--orange)" id="ov-eps">847</div>
+          <div class="kpi-lbl">EVENTS / SEC</div>
+          <div class="kpi-delta" style="color:var(--text2)">Avg: 612 eps</div>
+        </div>
+        <div class="kpi-card c3">
+          <div class="kpi-val" style="color:var(--teal)">75%</div>
+          <div class="kpi-lbl">ML DETECTION RATE</div>
+          <div class="kpi-delta" style="color:var(--teal)">↑ 40% vs rules-only</div>
+        </div>
+        <div class="kpi-card c4">
+          <div class="kpi-val" style="color:var(--green)" id="ov-mttr">—</div>
+          <div class="kpi-lbl">LAST MTTR</div>
+          <div class="kpi-delta" style="color:var(--text2)">Target: &lt;60s</div>
+        </div>
+        <div class="kpi-card c5">
+          <div class="kpi-val" style="color:var(--purple)">6</div>
+          <div class="kpi-lbl">MITRE TACTICS</div>
+          <div class="kpi-delta" style="color:var(--text2)">Full kill chain</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- Alert table -->
+        <div class="pane" style="grid-column:1/-1">
+          <div class="pane-header">
+            <div class="pane-title">⬡ &nbsp;ACTIVE ALERT QUEUE</div>
+            <div class="pane-actions">
+              <span class="tag tag-red" id="alertQueueCount">4 ALERTS</span>
+              <button class="btn btn-ghost" style="font-size:9px;padding:4px 10px;" onclick="generateAllAlerts()">+ GENERATE ALERTS</button>
+            </div>
+          </div>
+          <div class="pane-body" style="padding:0;">
+            <table class="atbl" id="alertTable">
+              <thead>
+                <tr>
+                  <th>ALERT ID</th><th>NAME</th><th>MITRE</th>
+                  <th>SEVERITY</th><th>SOURCE IP</th><th>ML SCORE</th><th>SOAR</th><th>TIME</th><th>ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody id="alertTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log + chart row -->
+      <div class="two-col" style="margin-top:0;">
+        <div class="pane">
+          <div class="pane-header">
+            <div class="pane-title">📡 &nbsp;LIVE LOG STREAM</div>
+            <div class="lt-live">● LIVE</div>
+          </div>
+          <div class="lt-body" id="logBody"></div>
+        </div>
+        <div class="pane">
+          <div class="pane-header">
+            <div class="pane-title">📊 &nbsp;ALERT VOLUME — LAST 12H</div>
+          </div>
+          <div class="pane-body">
+            <canvas id="volumeChart" height="90"></canvas>
+          </div>
+          <div class="pane-header" style="border-top:1px solid var(--border);border-bottom:none;margin-top:0;">
+            <div class="pane-title">🔗 &nbsp;CORRELATION RULES</div>
+          </div>
+          <div class="pane-body" style="padding:8px 12px;">
+            <div id="rulesList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: ML TRIAGE ════════════════════════════ -->
+    <div class="view" id="view-ml">
+      <div class="ml-grid">
+        <div>
+          <div class="pane">
+            <div class="pane-header">
+              <div class="pane-title">📊 SELECTED ALERT</div>
+            </div>
+            <div class="pane-body">
+              <div style="font-family:var(--mono);font-size:10px;color:var(--text2);margin-bottom:12px;" id="mlAlertLabel">
+                ← Select an alert from Overview first
+              </div>
+              <table class="feat-table" id="featTable"></table>
+            </div>
+          </div>
+          <div class="pane" style="margin-top:16px;">
+            <div class="pane-header"><div class="pane-title">⚙ MODEL CONFIG</div></div>
+            <div class="pane-body">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+                <div style="background:var(--card);border:1px solid var(--border);padding:9px 11px;border-radius:2px;">
+                  <div style="font-family:var(--mono);font-size:8px;color:var(--text2);">ALGORITHM</div>
+                  <div style="font-family:var(--mono);font-size:11px;color:var(--teal);margin-top:4px;">Isolation Forest</div>
+                </div>
+                <div style="background:var(--card);border:1px solid var(--border);padding:9px 11px;border-radius:2px;">
+                  <div style="font-family:var(--mono);font-size:8px;color:var(--text2);">N_ESTIMATORS</div>
+                  <div style="font-family:var(--mono);font-size:11px;color:var(--teal);margin-top:4px;">100 trees</div>
+                </div>
+                <div style="background:var(--card);border:1px solid var(--border);padding:9px 11px;border-radius:2px;">
+                  <div style="font-family:var(--mono);font-size:8px;color:var(--text2);">CONTAMINATION</div>
+                  <div style="font-family:var(--mono);font-size:11px;color:var(--teal);margin-top:4px;">0.15</div>
+                </div>
+                <div style="background:var(--card);border:1px solid var(--border);padding:9px 11px;border-radius:2px;">
+                  <div style="font-family:var(--mono);font-size:8px;color:var(--text2);">SCALER</div>
+                  <div style="font-family:var(--mono);font-size:11px;color:var(--teal);margin-top:4px;">StandardScaler</div>
+                </div>
+              </div>
+              <button class="btn btn-teal" style="width:100%;" id="scoreBtn" onclick="runMLScore()">🤖 &nbsp;SCORE ALERT</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="pane">
+            <div class="pane-header"><div class="pane-title">🌲 ISOLATION FOREST — DECISION SPACE</div></div>
+            <div class="pane-body">
+              <div class="scatter-plot">
+                <canvas class="sp-canvas" id="scatterCanvas"></canvas>
+                <div class="sp-label" style="top:8px;left:10px;">ANOMALY SCORE DISTRIBUTION</div>
+                <div class="sp-label" style="bottom:8px;left:10px;color:var(--green);">NORMAL</div>
+                <div class="sp-label" style="bottom:8px;right:10px;color:var(--red);">ANOMALOUS</div>
+              </div>
+              <div class="score-grid">
+                <div class="score-cell">
+                  <div class="sc-val" id="sc-anomaly" style="color:var(--text2)">—</div>
+                  <div class="sc-lbl">ANOMALY SCORE</div>
+                </div>
+                <div class="score-cell">
+                  <div class="sc-val" id="sc-conf" style="color:var(--text2)">—</div>
+                  <div class="sc-lbl">CONFIDENCE</div>
+                </div>
+                <div class="score-cell">
+                  <div class="sc-val" id="sc-prio" style="color:var(--text2)">—</div>
+                  <div class="sc-lbl">PRIORITY</div>
+                </div>
+              </div>
+              <div class="verdict-row" id="verdictRow" style="background:rgba(42,50,69,.3);border:1px solid var(--border);color:var(--text2);">
+                ⬡ &nbsp; Run scorer to see ML verdict
+              </div>
+              <button class="btn btn-teal" style="width:100%;margin-top:10px;" id="toSoarBtn" onclick="showView('soar')" disabled>
+                ⚡ &nbsp;TRIGGER SOAR PLAYBOOK →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: SOAR ══════════════════════════════════ -->
+    <div class="view" id="view-soar">
+      <div class="soar-grid">
+        <div class="pane" style="margin-bottom:0;">
+          <div class="pane-header"><div class="pane-title">📚 PLAYBOOK LIBRARY</div></div>
+          <div id="playbookList"></div>
+        </div>
+        <div class="pane" style="margin-bottom:0;">
+          <div class="pane-header" style="justify-content:space-between;">
+            <div class="pane-title" id="pbRunnerTitle">Select a playbook</div>
+            <button class="btn btn-teal" id="execBtn" onclick="execPlaybook()" disabled>▶ EXECUTE</button>
+          </div>
+          <div class="steps-container" id="stepsContainer">
+            <div style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:20px 0;text-align:center;">
+              Select a playbook from the list to begin execution
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: REPORT ════════════════════════════════ -->
+    <div class="view" id="view-report">
+      <div class="report-header-card" id="reportHeader">
+        <div class="rhc-left">
+          <div class="rhc-id">INC-0000</div>
+          <div class="rhc-name" style="color:var(--text2);">Run the pipeline to generate an incident report</div>
+          <div class="rhc-meta">
+            <span>MITRE: —</span><span>Source: —</span><span>Analyst: AUTOMATED</span>
+          </div>
+        </div>
+        <div class="rhc-status open">PENDING</div>
+      </div>
+      <div class="metrics-row" id="reportMetrics">
+        <div class="metric-card" style="border-top-color:var(--text2)">
+          <div class="mc-val" style="color:var(--text2);font-size:18px;">—</div>
+          <div class="mc-lbl">MTTR</div>
+        </div>
+        <div class="metric-card" style="border-top-color:var(--text2)">
+          <div class="mc-val" style="color:var(--text2);font-size:18px;">—</div>
+          <div class="mc-lbl">ML SCORE</div>
+        </div>
+        <div class="metric-card" style="border-top-color:var(--text2)">
+          <div class="mc-val" style="color:var(--text2);font-size:18px;">—</div>
+          <div class="mc-lbl">ACTIONS TAKEN</div>
+        </div>
+        <div class="metric-card" style="border-top-color:var(--text2)">
+          <div class="mc-val" style="color:var(--text2);font-size:18px;">—</div>
+          <div class="mc-lbl">ANALYST TIME</div>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="pane-header"><div class="pane-title">📋 INCIDENT TIMELINE</div></div>
+        <div class="pane-body">
+          <div class="timeline-list" id="timelineList">
+            <div style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:16px 0;text-align:center;">
+              No incident data yet — run the pipeline.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: SETTINGS ══════════════════════════════ -->
+    <div class="view" id="view-settings">
+      <div class="settings-grid">
+        <div class="pane">
+          <div class="pane-header"><div class="pane-title">⚙ PIPELINE SETTINGS</div></div>
+          <div class="pane-body">
+            <div class="setting-row">
+              <div><div class="setting-label">ML Auto-Triage</div><div class="setting-desc">Automatically score all incoming alerts</div></div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-label">SOAR Auto-Execute</div><div class="setting-desc">Auto-run playbook on P1 alerts</div></div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-label">Alert Suppression</div><div class="setting-desc">Suppress duplicate alerts within 5 min</div></div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-label">Threat Intel Enrichment</div><div class="setting-desc">Query VirusTotal / AbuseIPDB on each alert</div></div>
+              <div class="toggle" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-label">ML Contamination Rate</div><div class="setting-desc">Expected % anomalous events</div></div>
+              <select class="select-input"><option>0.10</option><option selected>0.15</option><option>0.20</option></select>
+            </div>
+          </div>
+        </div>
+        <div class="pane">
+          <div class="pane-header"><div class="pane-title">🔌 INTEGRATIONS</div></div>
+          <div class="pane-body">
+            <div class="setting-row">
+              <div><div class="setting-label">Palo Alto XSOAR</div><div class="setting-desc">Playbook execution engine</div></div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-label">CrowdStrike Falcon</div><div class="setting-desc">EDR host isolation & telemetry</div></div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-label">PagerDuty</div><div class="setting-desc">On-call escalation & alerting</div></div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-label">ServiceNow ITSM</div><div class="setting-desc">Auto-create incident tickets</div></div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-label">VirusTotal</div><div class="setting-desc">IOC enrichment & reputation</div></div>
+              <div class="toggle" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-label">Slack</div><div class="setting-desc">SOC team notifications</div></div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VIEW: THREAT SCANNER ════════════════════════ -->
+    <div class="view" id="view-scanner">
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:3px;padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:3px;margin-bottom:6px;">THREAT INTELLIGENCE MODULE</div>
+          <div style="font-size:16px;font-weight:700;color:var(--white);">🔍 URL &amp; Domain Threat Scanner</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:4px;">Analyse any URL for phishing, malware, reputation issues, SSL vulnerabilities and security misconfigurations.</div>
+        </div>
+        <a href="threat_scanner.html" target="_blank" style="padding:8px 18px;background:var(--raised);color:var(--teal);border:1px solid rgba(0,212,170,.3);border-radius:2px;font-family:var(--mono);font-size:10px;text-decoration:none;letter-spacing:1px;white-space:nowrap;">↗ OPEN STANDALONE</a>
+      </div>
+      <div class="pane" style="margin-bottom:16px;">
+        <div class="pane-header"><div class="pane-title">🎯 SCAN TARGET</div></div>
+        <div class="pane-body">
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <div style="flex:1;display:flex;align-items:center;background:var(--card);border:1px solid var(--border2);border-radius:2px;overflow:hidden;" id="sc-wrap">
+              <span style="padding:0 12px;color:var(--text2);font-size:14px;">🔍</span>
+              <input id="sc-url" type="text" placeholder="https://suspicious-site.xyz  —  paste any URL or domain"
+                style="flex:1;background:transparent;border:none;outline:none;font-family:var(--mono);font-size:12px;color:var(--white);padding:10px 0;"
+                onkeydown="if(event.key==='Enter')pluginScan()">
+            </div>
+            <button class="btn btn-teal" id="sc-btn" onclick="pluginScan()" style="padding:0 20px;white-space:nowrap;">▶ SCAN</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span style="font-family:var(--mono);font-size:9px;color:var(--text2);padding:4px 0;letter-spacing:1px;">QUICK:</span>
+            <span onclick="pluginFill('https://paypal-secure-login.ml')"    style="font-family:var(--mono);font-size:10px;color:var(--blue);border:1px solid var(--border2);padding:3px 10px;border-radius:2px;cursor:pointer;background:var(--card);">paypal-secure.ml</span>
+            <span onclick="pluginFill('http://malware-payload.ru/exe')"     style="font-family:var(--mono);font-size:10px;color:var(--blue);border:1px solid var(--border2);padding:3px 10px;border-radius:2px;cursor:pointer;background:var(--card);">malware-payload.ru</span>
+            <span onclick="pluginFill('https://crypto-wallet-reset.tk')"   style="font-family:var(--mono);font-size:10px;color:var(--blue);border:1px solid var(--border2);padding:3px 10px;border-radius:2px;cursor:pointer;background:var(--card);">crypto-wallet.tk</span>
+            <span onclick="pluginFill('https://legitimate-corp-site.com')"  style="font-family:var(--mono);font-size:10px;color:var(--blue);border:1px solid var(--border2);padding:3px 10px;border-radius:2px;cursor:pointer;background:var(--card);">legitimate-corp.com</span>
+          </div>
+        </div>
+      </div>
+      <div id="sc-progress" style="display:none;margin-bottom:16px;">
+        <div class="pane">
+          <div class="pane-header"><div class="pane-title">⏳ SCANNING IN PROGRESS</div></div>
+          <div class="pane-body">
+            <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:14px;">
+              <div id="sc-progfill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--teal),var(--blue));transition:width .3s;border-radius:2px;"></div>
+            </div>
+            <div id="sc-progsteps" style="display:flex;gap:0;"></div>
+          </div>
+        </div>
+      </div>
+      <div id="sc-history" style="display:none;margin-bottom:16px;">
+        <div class="pane">
+          <div class="pane-header">
+            <div class="pane-title">🕐 SCAN HISTORY</div>
+            <button class="btn btn-ghost" style="font-size:9px;padding:4px 10px;" onclick="clearScanHistory()">CLEAR</button>
+          </div>
+          <div class="pane-body" style="padding:0;">
+            <table class="atbl" id="sc-hist-table">
+              <thead><tr><th>DOMAIN</th><th>RISK SCORE</th><th>RATING</th><th>ENGINES FLAGGED</th><th>DOMAIN AGE</th><th>SCANNED AT</th><th>ACTION</th></tr></thead>
+              <tbody id="sc-hist-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div id="sc-results"></div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app-body -->
+
+<!-- TOAST -->
+<div class="toast" id="toast"><div class="toast-pip" id="toastPip"></div><span id="toastMsg"></span></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════════════════
+const ALERTS = [
+  { id:'ALT-2841', name:'Brute Force — SSH Root',      sev:'HIGH',    sevCol:'e05252', mitre:'T1110.001', src:'203.0.113.99', pb:0,
+    features:{ bytes_sent:12400, failed_logins:847, duration_sec:290,   packets_per_sec:320, unique_dest_ips:1 } },
+  { id:'ALT-2842', name:'Slow & Low C2 Beacon',        sev:'CRITICAL',sevCol:'9b6fe0', mitre:'T1071.001', src:'10.0.2.34',    pb:1,
+    features:{ bytes_sent:1840,  failed_logins:0,   duration_sec:28800, packets_per_sec:3,   unique_dest_ips:1 } },
+  { id:'ALT-2843', name:'DNS Exfiltration Burst',      sev:'CRITICAL',sevCol:'e05252', mitre:'T1048.003', src:'10.0.2.88',    pb:2,
+    features:{ bytes_sent:248000,failed_logins:0,   duration_sec:1840,  packets_per_sec:45,  unique_dest_ips:2 } },
+  { id:'ALT-2844', name:'Lateral Move — PsExec to DC', sev:'CRITICAL',sevCol:'e05252', mitre:'T1021.002', src:'10.0.1.42',    pb:3,
+    features:{ bytes_sent:18420, failed_logins:0,   duration_sec:38,    packets_per_sec:180, unique_dest_ips:1 } },
+];
+
+const RULES = [
+  { name:'Brute Force',      mitre:'T1110',    col:'e05252', logic:'failed_logins > 10 / 60s' },
+  { name:'Port Scan',        mitre:'T1046',    col:'d4a832', logic:'unique_ips > 20 AND pps > 500' },
+  { name:'Exfil Volume',     mitre:'T1041',    col:'e07c3a', logic:'bytes_out > 200K / session' },
+  { name:'Lateral — SMB',    mitre:'T1021.002',col:'9b6fe0', logic:'psexec → port 445' },
+  { name:'Slow & Low (ML)',  mitre:'T1071.001',col:'00d4aa', logic:'ML score > 0.72 AND dur > 14400s' },
+];
+
+const PLAYBOOKS = [
+  { name:'Brute Force Response',    icon:'🔒', mitre:'T1110',    col:'e05252', desc:'Block IP, disable account, notify SOC',
+    steps:[
+      { t:'Enrich IOC',          d:'Query AbuseIPDB + VirusTotal for 203.0.113.99',           ms:900,  out:'IP flagged: 847 abuse reports, category Brute-Force, origin RU', type:'warn' },
+      { t:'Block IP — Firewall', d:'Push deny rule to Palo Alto NGFW via REST API',            ms:1200, out:'✓ Rule DENY-203.0.113.99 pushed — effective on all zones', type:'ok' },
+      { t:'Disable Account',     d:'Disable root@10.0.0.5 via Active Directory API',           ms:900,  out:'✓ Account disabled. Password reset token sent to IT admin', type:'ok' },
+      { t:'Notify SOC',          d:'Slack alert to #soc-critical + PagerDuty P1 page',         ms:600,  out:'✓ Slack notified. PagerDuty incident P-2847 created', type:'info' },
+      { t:'Create ITSM Ticket',  d:'Auto-create ServiceNow INC with full evidence package',    ms:700,  out:'✓ INC0048291 created — Priority 2, assigned L2 team', type:'ok' },
+      { t:'Close & Archive',     d:'Mark contained, export IOCs to threat intel feed',         ms:500,  out:'✓ Incident contained. MTTR: 4.8s. Evidence archived.', type:'ok' },
+    ]},
+  { name:'C2 Beacon Containment',   icon:'👻', mitre:'T1071.001', col:'9b6fe0', desc:'Isolate host, kill beacon, sinkhole C2',
+    steps:[
+      { t:'Verify Beacon',       d:'Analyse timing intervals — confirm regular C2 pattern',    ms:1000, out:'✓ Beacon confirmed: 5-min intervals × 96 sessions over 8h to 91.108.4.170', type:'warn' },
+      { t:'Isolate Host',        d:'CrowdStrike Falcon: network contain 10.0.2.34',            ms:1400, out:'✓ Host 10.0.2.34 isolated. Agent: Falcon v7.2. Memory dump initiated', type:'ok' },
+      { t:'Kill Process',        d:'Terminate chrome.exe PID 4827 (beacon cover process)',      ms:800,  out:'✓ PID 4827 terminated. Memory dump captured for forensics', type:'ok' },
+      { t:'Sinkhole C2',         d:'Add 91.108.4.170 to DNS sinkhole + firewall deny',         ms:900,  out:'✓ 91.108.4.170 sinkheld. All DNS queries redirected to logging', type:'ok' },
+      { t:'Escalate to Tier 2',  d:'Page on-call responder, attach beacon log + memory dump',  ms:600,  out:'✓ Tier 2 assigned. Forensics package ready.', type:'info' },
+      { t:'IOC Report',          d:'Generate IOC report, add to shared threat intel feed',     ms:500,  out:'✓ IOC report published. 91.108.4.170 added to shared feed.', type:'ok' },
+    ]},
+  { name:'Exfiltration Response',   icon:'📤', mitre:'T1048',    col:'e07c3a', desc:'Capture traffic, kill session, DLP lockdown',
+    steps:[
+      { t:'Capture Traffic',     d:'Capture last 60s of DNS traffic from 10.0.2.88',           ms:900,  out:'✓ 2.4MB PCAP saved. 847 DNS queries with base64 subdomains detected', type:'warn' },
+      { t:'Kill Exfil Session',  d:'Terminate DNS session, firewall block 185.220.101.47',     ms:1100, out:'✓ Session killed. Est. data lost: 2.4MB. Destination blocked.', type:'ok' },
+      { t:'DLP Quarantine',      d:'Apply DLP policy — all outbound from host requires approval',ms:800, out:'✓ DLP policy applied to 10.0.2.88. Outbound restricted.', type:'ok' },
+      { t:'Data Classification', d:'Cross-reference payload with PII/sensitive data classifier',ms:1300, out:'⚠ PII indicators found in payload. Legal team alerted.', type:'warn' },
+      { t:'GDPR Check',          d:'Assess breach notification requirements (72h window)',       ms:700,  out:'✓ GDPR timer started. DPO notified. Breach log created.', type:'info' },
+      { t:'Containment Report',  d:'Generate full exfil report with data classification',       ms:500,  out:'✓ Report: DATA_BREACH_POTENTIAL. Escalated to CISO.', type:'ok' },
+    ]},
+  { name:'Lateral Movement Block',  icon:'↔', mitre:'T1021.002', col:'9b6fe0', desc:'Revoke service account, block SMB, harden DC',
+    steps:[
+      { t:'Verify Lateral Path', d:'Confirm CORP\\WS-042 → DC01 via psexec on SMB 445',        ms:800,  out:'✓ Confirmed. psexec.exe hash matched known-bad signature.', type:'warn' },
+      { t:'Revoke svc_backup',   d:'Disable AD account svc_backup, terminate all sessions',     ms:1000, out:'✓ svc_backup disabled. All active sessions terminated.', type:'ok' },
+      { t:'Block SMB — Internal',d:'ACL: deny workstation subnet → DC VLAN on port 445',        ms:900,  out:'✓ ACL applied. Workstation subnet blocked from DC VLAN:445', type:'ok' },
+      { t:'Persistence Sweep',   d:'EDR sweep for psexec artefacts, scheduled tasks, services', ms:1400, out:'⚠ Found: scheduled task "WindowsUpdate2" on DC01 — quarantined', type:'warn' },
+      { t:'DC Integrity Check',  d:'Verify AD objects, admin accounts, GPO integrity',          ms:1000, out:'✓ AD integrity confirmed. No rogue admin accounts. GPOs clean.', type:'ok' },
+      { t:'Harden & Report',     d:'Apply DC hardening GPO, generate lateral movement report',  ms:500,  out:'✓ Hardening applied. Report escalated to CISO.', type:'ok' },
+    ]},
+];
+
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let S = {
+  currentView: 'overview',
+  selectedAlert: null,
+  mlResult: null,
+  selectedPbIdx: null,
+  pbDone: false,
+  startTime: new Date(),
+  logCount: 0,
+  logTmr: null,
+  logIdx: 0,
+  pipelineRunning: false,
+};
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  initRules();
+  initPlaybooks();
+  drawScatter(null);
+  drawVolumeChart();
+  startLogStream();
+  updateClock();
+  setInterval(updateClock, 1000);
+  setInterval(jitterKPIs, 3000);
+});
+
+function updateClock() {
+  document.getElementById('topTime').textContent =
+    new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+function jitterKPIs() {
+  const eps = 700 + Math.floor(Math.random()*300);
+  document.getElementById('kpi-eps').textContent = eps;
+  document.getElementById('ov-eps').textContent  = eps;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════════
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(i => i.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  const nav = document.getElementById('nav-'+name);
+  if (nav) nav.classList.add('active');
+  S.currentView = name;
+  const titles = {overview:'Overview','ml':'ML Triage',soar:'SOAR Playbooks',report:'Incident Report',settings:'Settings',scanner:'Threat Scanner'};
+  document.getElementById('breadcrumbPage').textContent = titles[name] || name;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  LOG STREAM
+// ═══════════════════════════════════════════════════════════
+const LOG_POOL = [
+  { cls:'ok',   m:'[AUTH] LDAP bind success — jsmith@corp.local from 10.0.1.42' },
+  { cls:'',     m:'[NET]  DNS query A → internal.corp.local TTL 300' },
+  { cls:'',     m:'[SYS]  AV scan complete — 0 threats — host 10.0.3.17' },
+  { cls:'',     m:'[NET]  HTTPS GET 200 — cdn.microsoft.com — 4.2KB' },
+  { cls:'warn', m:'[AUTH] Failed SSH login — user root — src 203.0.113.99' },
+  { cls:'',     m:'[SYS]  Scheduled task — WindowsDefender — SUCCESS' },
+  { cls:'warn', m:'[NET]  Unusual DNS query — a8f3kq92xp.exfil-host.io' },
+  { cls:'',     m:'[NET]  SMB share access — CORP\\mwilson — \\\\fileserver\\shared' },
+  { cls:'crit', m:'[AUTH] 47 failed SSH attempts — 203.0.113.99 → root@10.0.0.5' },
+  { cls:'',     m:'[NET]  VPN session — rthompson — 172.16.0.12 — SUCCESS' },
+  { cls:'crit', m:'[NET]  DNS burst: 128 queries/sec — host 10.0.2.88' },
+  { cls:'warn', m:'[SYS]  powershell.exe -enc SGVsbG8= — user mwilson' },
+  { cls:'crit', m:'[NET]  psexec.exe → 10.0.1.15:445 — svc_backup account' },
+  { cls:'',     m:'[AUTH] MFA success — ahmed — mobile authenticator' },
+  { cls:'warn', m:'[NET]  Large outbound transfer — 248MB — dst 185.220.101.47' },
+];
+
+function startLogStream() {
+  function tick() {
+    const entry = LOG_POOL[S.logIdx % LOG_POOL.length];
+    S.logIdx++; S.logCount++;
+    const body = document.getElementById('logBody');
+    const ts = new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const el = document.createElement('div');
+    el.className = 'log-line';
+    el.innerHTML = `<span class="ll-ts">${ts}</span><span class="ll-msg ${entry.cls}">${entry.m}</span>`;
+    body.appendChild(el);
+    if (body.children.length > 100) body.removeChild(body.firstChild);
+    body.scrollTop = body.scrollHeight;
+    S.logTmr = setTimeout(tick, 300 + Math.random()*200);
+  }
+  tick();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  GENERATE ALERTS
+// ═══════════════════════════════════════════════════════════
+function generateAllAlerts() {
+  const tbody = document.getElementById('alertTbody');
+  tbody.innerHTML = '';
+  ALERTS.forEach(a => renderAlertRow(a));
+  document.getElementById('alertQueueCount').textContent = ALERTS.length + ' ALERTS';
+  document.getElementById('badge-alerts').textContent = ALERTS.length;
+  document.getElementById('ov-open').textContent = ALERTS.length;
+  document.getElementById('kpi-open').textContent = ALERTS.length;
+  showToast('Alert queue populated — ' + ALERTS.length + ' active alerts', '4d9de0');
+}
+
+function renderAlertRow(a) {
+  const tbody = document.getElementById('alertTbody');
+  const tr = document.createElement('tr');
+  tr.id = 'alert-row-' + a.id;
+  tr.onclick = () => selectAlert(a);
+  tr.innerHTML = `
+    <td class="td-id">${a.id}</td>
+    <td class="td-name">${a.name}</td>
+    <td class="td-mitre">${a.mitre}</td>
+    <td><span class="tag tag-red">${a.sev}</span></td>
+    <td class="td-src">${a.src}</td>
+    <td class="td-src" id="ml-score-${a.id}"><span style="color:var(--text2)">—</span></td>
+    <td id="soar-status-${a.id}"><span class="tag" style="background:rgba(90,107,136,.1);color:var(--text2);border-color:var(--border2);">PENDING</span></td>
+    <td class="td-time">${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</td>
+    <td class="td-actions">
+      <button class="btn btn-ghost" style="font-size:9px;padding:3px 9px;" onclick="event.stopPropagation();selectAlertAndGo(${JSON.stringify(a).replace(/"/g,"'")})">TRIAGE</button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function selectAlert(a) {
+  S.selectedAlert = a;
+  document.querySelectorAll('#alertTbody tr').forEach(r => r.classList.remove('selected'));
+  const row = document.getElementById('alert-row-' + a.id);
+  if (row) row.classList.add('selected');
+  loadMLFeatures(a);
+  // auto-select playbook
+  selectPlaybook(a.pb);
+  showToast('Alert selected: ' + a.id + ' — open ML Triage', '4d9de0');
+}
+
+function selectAlertAndGo(a) {
+  selectAlert(a);
+  showView('ml');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RULES
+// ═══════════════════════════════════════════════════════════
+function initRules() {
+  const el = document.getElementById('rulesList');
+  el.innerHTML = '';
+  RULES.forEach(r => {
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);';
+    div.innerHTML = `
+      <div style="width:3px;height:32px;background:#${r.col};border-radius:1px;flex-shrink:0;"></div>
+      <div style="flex:1">
+        <div style="font-size:11px;font-weight:600;color:var(--white)">${r.name}</div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--text2)">${r.logic}</div>
+      </div>
+      <span class="tag tag-purple">${r.mitre}</span>
+      <span class="tag" style="background:rgba(58,196,118,.1);color:var(--green);border-color:rgba(58,196,118,.25);">ACTIVE</span>
+    `;
+    el.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  VOLUME CHART
+// ═══════════════════════════════════════════════════════════
+function drawVolumeChart() {
+  const canvas = document.getElementById('volumeChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width  = canvas.offsetWidth  * devicePixelRatio;
+  canvas.height = canvas.offsetHeight * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const W = canvas.offsetWidth, H = canvas.offsetHeight;
+  const data = [3,5,4,8,6,12,9,7,15,11,18,4];
+  const max  = Math.max(...data);
+  const bw   = W / data.length;
+  data.forEach((v,i) => {
+    const bh = (v/max)*(H-10);
+    const col = v > 14 ? '#e05252' : v > 9 ? '#d4a832' : '#3ac476';
+    ctx.fillStyle = col + '55';
+    ctx.fillRect(i*bw+2, H-bh, bw-4, bh);
+    ctx.fillStyle = col;
+    ctx.fillRect(i*bw+2, H-bh, bw-4, 2);
+  });
+  // x-axis labels
+  ctx.fillStyle = '#5a6b88';
+  ctx.font = `${8*devicePixelRatio}px IBM Plex Mono`;
+  ctx.scale(1/devicePixelRatio,1/devicePixelRatio);
+  ['00','02','04','06','08','10','12','14','16','18','20','22'].forEach((h,i)=>{
+    ctx.fillText(h, i*bw*devicePixelRatio+4, H*devicePixelRatio-2);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ML SCORING
+// ═══════════════════════════════════════════════════════════
+const FEAT_META = {
+  bytes_sent:      { max:300000, unit:'B'  },
+  failed_logins:   { max:1000,   unit:'x'  },
+  duration_sec:    { max:30000,  unit:'s'  },
+  packets_per_sec: { max:1000,   unit:'pps'},
+  unique_dest_ips: { max:100,    unit:'IP' },
+};
+
+function loadMLFeatures(a) {
+  document.getElementById('mlAlertLabel').textContent = `▶ ${a.id}  —  ${a.name}  (${a.mitre})`;
+  const tbl = document.getElementById('featTable');
+  tbl.innerHTML = '<tr style="background:var(--raised)"><td style="font-family:var(--mono);font-size:9px;color:var(--text2);padding:5px 10px;letter-spacing:2px;">FEATURE</td><td style="font-family:var(--mono);font-size:9px;color:var(--text2);padding:5px 10px;text-align:right;letter-spacing:2px;">VALUE</td><td style="font-family:var(--mono);font-size:9px;color:var(--text2);padding:5px 10px;width:100px;letter-spacing:2px;">SCALE</td></tr>';
+  Object.entries(a.features).forEach(([k,v]) => {
+    const meta = FEAT_META[k];
+    const pct  = Math.min((v/meta.max)*100,100);
+    const col  = pct>75 ? '#e05252' : pct>45 ? '#d4a832' : '#3ac476';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="ft-name">${k}</td>
+      <td class="ft-val" style="color:${col}">${v.toLocaleString()} ${meta.unit}</td>
+      <td class="ft-bar-cell">
+        <div class="ft-track">
+          <div class="ft-fill" style="width:0%;background:${col}" data-w="${pct}"></div>
+        </div>
+      </td>
+    `;
+    tbl.appendChild(tr);
+  });
+  setTimeout(() => tbl.querySelectorAll('.ft-fill').forEach(el => el.style.width = el.dataset.w+'%'), 50);
+}
+
+function runMLScore() {
+  if (!S.selectedAlert) { showToast('Select an alert first', 'd4a832'); return; }
+  const btn = document.getElementById('scoreBtn');
+  btn.disabled = true; btn.textContent = '⏳  SCORING...';
+
+  setTimeout(() => {
+    const f = S.selectedAlert.features;
+    const norms = Object.entries(FEAT_META).map(([k,m]) => (f[k]||0)/m.max);
+    const dist  = Math.sqrt(norms.reduce((s,v)=>s+v*v,0));
+    const score = Math.min(0.3 + dist*0.55 + Math.random()*0.04, 0.99);
+    const conf  = (84 + Math.random()*12).toFixed(1);
+    const prio  = score>0.8?'P1':score>0.65?'P2':'P3';
+    const isAnom = score > 0.6;
+
+    S.mlResult = { score, conf: parseFloat(conf), prio, isAnom };
+
+    // Update cells
+    const sc = score.toFixed(3);
+    setEl('sc-anomaly', sc,   isAnom?'#e05252':'#3ac476');
+    setEl('sc-conf',    conf+'%', '#4d9de0');
+    setEl('sc-prio',    prio, prio==='P1'?'#e05252':prio==='P2'?'#d4a832':'#3ac476');
+
+    // Update alert table row
+    const scoreCell = document.getElementById('ml-score-' + S.selectedAlert.id);
+    if (scoreCell) scoreCell.innerHTML = `<span style="font-family:var(--mono);font-size:10px;color:${isAnom?'#e05252':'#3ac476'}">${sc}</span>`;
+
+    // Verdict
+    const vr = document.getElementById('verdictRow');
+    if (isAnom) {
+      vr.style.cssText = 'background:rgba(224,82,82,.1);border:1px solid rgba(224,82,82,.25);color:var(--red);padding:10px 14px;border-radius:2px;display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;margin-top:8px;';
+      vr.innerHTML = `🚨 &nbsp;<strong>TRUE POSITIVE</strong> — Anomaly confirmed. Score ${sc} exceeds threshold 0.60. SOAR response required.`;
+    } else {
+      vr.style.cssText = 'background:rgba(58,196,118,.08);border:1px solid rgba(58,196,118,.2);color:var(--green);padding:10px 14px;border-radius:2px;display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;margin-top:8px;';
+      vr.innerHTML = `✅ &nbsp;<strong>LOW PRIORITY</strong> — Score ${sc} within normal range. Logging only.`;
+    }
+
+    drawScatter(score);
+    document.getElementById('toSoarBtn').disabled = !isAnom;
+    btn.disabled = false; btn.textContent = '🤖  SCORE ALERT';
+    showToast(`ML: ${isAnom?'ANOMALY':'Normal'} — score ${sc} — ${prio}`, isAnom?'e05252':'3ac476');
+  }, 1400);
+}
+
+function setEl(id, val, col) {
+  const el = document.getElementById(id);
+  if (el) { el.textContent = val; el.style.color = col; }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SCATTER PLOT
+// ═══════════════════════════════════════════════════════════
+function drawScatter(score) {
+  const canvas = document.getElementById('scatterCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width  = canvas.offsetWidth  * devicePixelRatio;
+  canvas.height = canvas.offsetHeight * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const W = canvas.offsetWidth, H = canvas.offsetHeight;
+  ctx.clearRect(0,0,W,H);
+
+  // Background zones
+  const grad = ctx.createLinearGradient(0,0,W,0);
+  grad.addColorStop(0,   'rgba(58,196,118,0.04)');
+  grad.addColorStop(0.6, 'rgba(58,196,118,0.01)');
+  grad.addColorStop(0.6, 'rgba(224,82,82,0.03)');
+  grad.addColorStop(1,   'rgba(224,82,82,0.07)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+
+  // Scatter pts
+  const rng = (a,b) => a + Math.random()*(b-a);
+  for (let i=0;i<220;i++) {
+    const isN = Math.random()>0.17;
+    const sx  = isN ? rng(0.02,0.56) : rng(0.62,0.98);
+    const sy  = rng(0.08, 0.92);
+    ctx.beginPath();
+    ctx.arc(sx*W, sy*H, 2.2, 0, Math.PI*2);
+    ctx.fillStyle = isN ? 'rgba(58,196,118,0.55)' : 'rgba(224,82,82,0.55)';
+    ctx.fill();
+  }
+
+  // Threshold line
+  ctx.beginPath();
+  ctx.moveTo(W*0.6,0); ctx.lineTo(W*0.6,H);
+  ctx.strokeStyle = 'rgba(212,168,50,0.7)'; ctx.lineWidth=1.5; ctx.setLineDash([5,4]);
+  ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='rgba(212,168,50,0.8)';ctx.font=`${8}px IBM Plex Mono`;
+  ctx.fillText('THRESHOLD 0.60', W*0.61, 13);
+
+  // Current point
+  if (score !== null) {
+    const px = score*W, py = H/2;
+    ctx.beginPath(); ctx.arc(px,py,8,0,Math.PI*2);
+    ctx.fillStyle = score>0.6?'rgba(224,82,82,0.15)':'rgba(58,196,118,0.15)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(px,py,5,0,Math.PI*2);
+    ctx.fillStyle = score>0.6?'#e05252':'#3ac476'; ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.6)'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='#e8ecf4'; ctx.font=`bold ${9}px IBM Plex Mono`;
+    ctx.fillText(score.toFixed(3), px-14, py-12);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PLAYBOOKS
+// ═══════════════════════════════════════════════════════════
+function initPlaybooks() {
+  const list = document.getElementById('playbookList');
+  list.innerHTML = '';
+  PLAYBOOKS.forEach((pb,i) => {
+    const el = document.createElement('div');
+    el.className = 'pb-entry';
+    el.id = 'pb-entry-' + i;
+    el.onclick = () => selectPlaybook(i);
+    el.innerHTML = `
+      <div class="pb-entry-name">${pb.icon}  ${pb.name}</div>
+      <div class="pb-entry-meta" style="color:#${pb.col}">${pb.mitre} &nbsp;·&nbsp; ${pb.desc}</div>
+    `;
+    list.appendChild(el);
+  });
+}
+
+function selectPlaybook(idx) {
+  S.selectedPbIdx = idx;
+  const pb = PLAYBOOKS[idx];
+  document.querySelectorAll('.pb-entry').forEach(e => e.classList.remove('active'));
+  const el = document.getElementById('pb-entry-' + idx);
+  if (el) el.classList.add('active');
+  document.getElementById('pbRunnerTitle').textContent = `${pb.icon}  ${pb.name}`;
+  document.getElementById('execBtn').disabled = false;
+
+  // Render steps
+  const sc = document.getElementById('stepsContainer');
+  sc.innerHTML = '';
+  pb.steps.forEach((step, i) => {
+    const isLast = i === pb.steps.length-1;
+    const div = document.createElement('div');
+    div.className = 'step';
+    div.innerHTML = `
+      <div class="step-spine">
+        <div class="step-node" id="sn-${i}">${i+1}</div>
+        ${!isLast?`<div class="step-wire" id="sw-${i}"></div>`:''}
+      </div>
+      <div class="step-body">
+        <div class="step-title">${step.t}</div>
+        <div class="step-desc">${step.d}</div>
+        <div id="sr-${i}"></div>
+      </div>
+    `;
+    sc.appendChild(div);
+  });
+}
+
+async function execPlaybook() {
+  if (S.selectedPbIdx === null) return;
+  const pb  = PLAYBOOKS[S.selectedPbIdx];
+  const btn = document.getElementById('execBtn');
+  btn.disabled = true; btn.textContent = '⏳ RUNNING...';
+
+  const t0 = Date.now();
+  for (let i=0; i<pb.steps.length; i++) {
+    const step = pb.steps[i];
+    const node = document.getElementById('sn-'+i);
+    node.className = 'step-node running'; node.textContent = '⟳';
+    await delay(step.ms);
+    node.className = 'step-node done'; node.textContent = '✓';
+    const wire = document.getElementById('sw-'+i);
+    if (wire) wire.classList.add('done');
+    const sr = document.getElementById('sr-'+i);
+    sr.innerHTML = `<div class="step-result sr-${step.type}">${step.out}</div>`;
+  }
+
+  const elapsed = ((Date.now()-t0)/1000).toFixed(1);
+  S.pbDone = true;
+  btn.textContent = '✓ COMPLETE';
+  btn.style.background = '#3ac476';
+  btn.style.borderColor = '#3ac476';
+
+  // Update SOAR status in alert table
+  if (S.selectedAlert) {
+    const soarCell = document.getElementById('soar-status-' + S.selectedAlert.id);
+    if (soarCell) soarCell.innerHTML = `<span class="tag tag-green">CONTAINED</span>`;
+    document.getElementById('ov-open').textContent = Math.max(0, ALERTS.length - 1);
+    document.getElementById('kpi-open').textContent = Math.max(0, ALERTS.length - 1);
+    document.getElementById('kpi-mttr').textContent = elapsed + 's';
+    document.getElementById('ov-mttr').textContent  = elapsed + 's';
+  }
+
+  buildReport(pb, elapsed);
+  showToast(`✓ Playbook done — MTTR: ${elapsed}s — switching to report`, '3ac476');
+  setTimeout(() => showView('report'), 1000);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INCIDENT REPORT
+// ═══════════════════════════════════════════════════════════
+function buildReport(pb, elapsed) {
+  const a  = S.selectedAlert;
+  const ml = S.mlResult;
+  const id = 'INC-' + (2840 + ALERTS.indexOf(a) + 1);
+
+  // Header
+  const hdr = document.getElementById('reportHeader');
+  hdr.innerHTML = `
+    <div class="rhc-left">
+      <div class="rhc-id">${id}</div>
+      <div class="rhc-name">${a.name}</div>
+      <div class="rhc-meta">
+        <span>MITRE: ${a.mitre}</span>
+        <span>Source: ${a.src}</span>
+        <span>Playbook: ${pb.name}</span>
+        <span>Analyst: AUTOMATED</span>
+      </div>
+    </div>
+    <div class="rhc-status contained">CONTAINED</div>
+  `;
+
+  // Metrics
+  const mc = document.getElementById('reportMetrics');
+  const metrics = [
+    { val:elapsed+'s',          lbl:'MTTR',          col:'3ac476' },
+    { val:(ml?.score||0).toFixed(3), lbl:'ML ANOMALY SCORE', col:'e05252' },
+    { val:pb.steps.length,      lbl:'ACTIONS TAKEN', col:'9b6fe0' },
+    { val:'0s',                 lbl:'ANALYST TIME',  col:'3ac476' },
+  ];
+  mc.innerHTML = '';
+  metrics.forEach(m => {
+    mc.innerHTML += `
+      <div class="metric-card" style="border-top-color:#${m.col}">
+        <div class="mc-val" style="color:#${m.col}">${m.val}</div>
+        <div class="mc-lbl">${m.lbl}</div>
+      </div>
+    `;
+  });
+
+  // Timeline
+  const now = new Date();
+  const base = S.startTime.getTime();
+  const events = [
+    { t: fmtTs(new Date(base)),       col:'4d9de0', e:`<strong>SIEM INGESTION</strong> — Log stream active. ${ALERTS.length} alerts generated via correlation rules.` },
+    { t: fmtTs(new Date(base+8000)),  col:'e07c3a', e:`<strong>ALERT TRIGGERED</strong> — ${id}: "${a.name}" — ${a.mitre} — src ${a.src}` },
+    { t: fmtTs(new Date(base+16000)), col:'9b6fe0', e:`<strong>ML TRIAGE</strong> — Isolation Forest scored: ${(ml?.score||0).toFixed(3)} — TRUE POSITIVE — ${ml?.prio||'P1'}` },
+    { t: fmtTs(new Date(base+18000)), col:'00d4aa', e:`<strong>SOAR TRIGGERED</strong> — Playbook "${pb.name}" auto-selected and executed.` },
+    ...pb.steps.map((s,i) => ({
+      t: fmtTs(new Date(base+20000+i*700)), col:'3ac476',
+      e: `<strong>AUTO-ACTION</strong> — ${s.t}: ${s.out}`
+    })),
+    { t: fmtTs(now), col:'3ac476', e:`<strong>INCIDENT CLOSED</strong> — Fully contained. MTTR: ${elapsed}s. Zero analyst input required.` },
+  ];
+
+  const tl = document.getElementById('timelineList');
+  tl.innerHTML = '';
+  events.forEach((ev,i) => {
+    const isLast = i === events.length-1;
+    const row = document.createElement('div');
+    row.className = 'tl-row';
+    row.innerHTML = `
+      <div class="tl-spine">
+        <div class="tl-node" style="background:#${ev.col}"></div>
+        ${!isLast?`<div class="tl-wire" style="background:rgba(${hexRgb(ev.col)},.2)"></div>`:''}
+      </div>
+      <div class="tl-entry">
+        <div class="tl-ts">${ev.t}</div>
+        <div class="tl-evt">${ev.e}</div>
+      </div>
+    `;
+    tl.appendChild(row);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  FULL PIPELINE AUTO-RUN
+// ═══════════════════════════════════════════════════════════
+async function runFullPipeline() {
+  if (S.pipelineRunning) return;
+  S.pipelineRunning = true;
+  showToast('▶ Full pipeline starting…', '00d4aa');
+
+  showView('overview');
+  await delay(500);
+  generateAllAlerts();
+  await delay(1000);
+  selectAlert(ALERTS[0]);
+
+  await delay(800);
+  showView('ml');
+  await delay(600);
+  runMLScore();
+  await delay(2200);
+
+  showView('soar');
+  selectPlaybook(ALERTS[0].pb);
+  await delay(600);
+  execPlaybook();
+  S.pipelineRunning = false;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RESET
+// ═══════════════════════════════════════════════════════════
+function resetAll() {
+  if (S.logTmr) clearTimeout(S.logTmr);
+  S = { currentView:'overview', selectedAlert:null, mlResult:null, selectedPbIdx:null,
+        pbDone:false, startTime:new Date(), logCount:0, logTmr:null, logIdx:0, pipelineRunning:false };
+
+  document.getElementById('alertTbody').innerHTML = '';
+  document.getElementById('alertQueueCount').textContent = '0 ALERTS';
+  document.getElementById('badge-alerts').textContent = '0';
+  document.getElementById('logBody').innerHTML = '';
+  document.getElementById('featTable').innerHTML = '';
+  document.getElementById('mlAlertLabel').textContent = '← Select an alert from Overview first';
+  setEl('sc-anomaly','—','#5a6b88'); setEl('sc-conf','—','#5a6b88'); setEl('sc-prio','—','#5a6b88');
+  const vr = document.getElementById('verdictRow');
+  vr.style.cssText = 'background:rgba(42,50,69,.3);border:1px solid var(--border);color:var(--text2);padding:10px 14px;border-radius:2px;display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;margin-top:8px;';
+  vr.innerHTML = '⬡ &nbsp; Run scorer to see ML verdict';
+  document.getElementById('toSoarBtn').disabled = true;
+  const execBtn = document.getElementById('execBtn');
+  execBtn.disabled=true; execBtn.textContent='▶ EXECUTE'; execBtn.style.cssText='';
+  document.getElementById('stepsContainer').innerHTML = '<div style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:20px 0;text-align:center;">Select a playbook from the list to begin execution</div>';
+  document.getElementById('ov-open').textContent = '0';
+  document.getElementById('kpi-open').textContent = '0';
+  document.getElementById('ov-mttr').textContent = '—';
+  document.getElementById('kpi-mttr').textContent = '—';
+  document.getElementById('reportHeader').innerHTML = '<div class="rhc-left"><div class="rhc-id">INC-0000</div><div class="rhc-name" style="color:var(--text2);">Run the pipeline to generate an incident report</div><div class="rhc-meta"><span>MITRE: —</span><span>Source: —</span><span>Analyst: AUTOMATED</span></div></div><div class="rhc-status open">PENDING</div>';
+  document.getElementById('reportMetrics').innerHTML = `<div class="metric-card" style="border-top-color:var(--text2)"><div class="mc-val" style="color:var(--text2);font-size:18px;">—</div><div class="mc-lbl">MTTR</div></div><div class="metric-card" style="border-top-color:var(--text2)"><div class="mc-val" style="color:var(--text2);font-size:18px;">—</div><div class="mc-lbl">ML SCORE</div></div><div class="metric-card" style="border-top-color:var(--text2)"><div class="mc-val" style="color:var(--text2);font-size:18px;">—</div><div class="mc-lbl">ACTIONS TAKEN</div></div><div class="metric-card" style="border-top-color:var(--text2)"><div class="mc-val" style="color:var(--text2);font-size:18px;">—</div><div class="mc-lbl">ANALYST TIME</div></div>`;
+  document.getElementById('timelineList').innerHTML = '<div style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:16px 0;text-align:center;">No incident data yet — run the pipeline.</div>';
+  drawScatter(null);
+  initPlaybooks();
+  showView('overview');
+  startLogStream();
+  showToast('Pipeline reset — ready', '4d9de0');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════════════
+function delay(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function fmtTs(d){ return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+function hexRgb(h){ const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return `${r},${g},${b}`; }
+
+let _toastT;
+function showToast(msg,col='00d4aa'){
+  const t=document.getElementById('toast');
+  document.getElementById('toastMsg').textContent=msg;
+  document.getElementById('toastPip').style.background='#'+col;
+  t.classList.add('show');
+  clearTimeout(_toastT);
+  _toastT=setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  THREAT SCANNER ENGINE (embedded in plugin)
+// ═══════════════════════════════════════════════════════════
+const SC_STEPS = ['DNS LOOKUP','SSL CHECK','HEADERS','REPUTATION','WHOIS','CONTENT SCAN','ML SCORE','VERDICT'];
+const SC_HISTORY = [];
+
+function pluginFill(url){ document.getElementById('sc-url').value=url; }
+
+async function pluginScan(){
+  const raw = document.getElementById('sc-url').value.trim();
+  if(!raw){ showToast('Enter a URL or domain to scan','d4a832'); return; }
+  let url=raw;
+  if(!/^https?:\/\//i.test(url)&&!url.match(/^\d+\.\d+/)) url='https://'+url;
+  let domain;
+  try{ domain=new URL(url).hostname; }catch{ domain=url.replace(/^https?:\/\//,'').split('/')[0]; }
+
+  const btn=document.getElementById('sc-btn');
+  btn.disabled=true; btn.textContent='⏳ SCANNING...';
+  document.getElementById('sc-results').innerHTML='';
+
+  // Progress
+  const prog=document.getElementById('sc-progress');
+  prog.style.display='block';
+  const stepsEl=document.getElementById('sc-progsteps');
+  stepsEl.innerHTML=SC_STEPS.map((_,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;"><div id="scp-${i}" style="width:9px;height:9px;border-radius:50%;background:var(--border2);transition:all .25s;"></div><div style="font-family:var(--mono);font-size:8px;color:var(--text2);text-align:center;letter-spacing:1px;">${SC_STEPS[i]}</div></div>`).join('');
+  document.getElementById('sc-progfill').style.width='0%';
+
+  for(let i=0;i<SC_STEPS.length;i++){
+    document.getElementById('scp-'+i).style.cssText='width:9px;height:9px;border-radius:50%;background:var(--yellow);transform:scale(1.3);';
+    await delay(260+Math.random()*180);
+    document.getElementById('scp-'+i).style.cssText='width:9px;height:9px;border-radius:50%;background:var(--green);';
+    document.getElementById('sc-progfill').style.width=((i+1)/SC_STEPS.length*100)+'%';
+  }
+  await delay(250);
+  prog.style.display='none';
+
+  const report=scGenReport(url,domain);
+  scRenderReport(report, domain);
+  scAddHistory(domain, report);
+
+  btn.disabled=false; btn.textContent='▶ SCAN';
+  showToast(`Scan complete: ${domain} — ${report.rating} (${report.riskScore}/100)`, report.rating==='CLEAN'||report.rating==='LOW'?'3ac476':'e05252');
+}
+
+function scGenReport(url,domain){
+  const seed=scHash(domain), rnd=scRng(seed);
+  const isSusp  = /paypal|bank|secure|login|verify|wallet|crypto|reset|account|malware|payload|phish|free|win/i.test(domain);
+  const isMalTLD= /\.(tk|ml|ga|cf|gq|ru|xyz|top|click|loan|work|win|download)$/i.test(domain);
+  const hasBrand= /paypal|google|microsoft|apple|amazon|netflix|facebook/i.test(domain);
+  const isHTTPS = url.startsWith('https');
+  const hasHyphen=domain.split('.')[0].includes('-')&&hasBrand;
+
+  let risk=10;
+  if(isSusp)  risk+=35+rnd()*15;
+  if(isMalTLD)risk+=25+rnd()*10;
+  if(hasHyphen)risk+=20;
+  if(!isHTTPS)risk+=12;
+  if(domain.length>30)risk+=8;
+  risk=Math.min(99,Math.max(3,risk+rnd()*8-4));
+
+  const rating=risk>=75?'CRITICAL':risk>=55?'HIGH':risk>=35?'MEDIUM':risk>=15?'LOW':'CLEAN';
+  const sslValid=isHTTPS&&rnd()>0.15;
+  const ageDays=isMalTLD||isSusp?Math.floor(1+rnd()*60):Math.floor(60+rnd()*3000);
+  const regDate=new Date(Date.now()-ageDays*86400000).toISOString().split('T')[0];
+  const repEngines=['Google Safe Browsing','PhishTank','VirusTotal','Spamhaus','AbuseIPDB','Cisco Talos'];
+  const repFlags=repEngines.filter((_,i)=>{
+    const thresholds=[65,50,70,40,45,60];
+    return risk>thresholds[i]&&rnd()>0.4;
+  });
+  const geos=['United States','Russia','Netherlands','Germany','China','Ukraine','Romania'];
+  const geo=geos[Math.floor(rnd()*geos.length)];
+  const ipBase=['104.21.','172.67.','185.220.','91.108.','45.33.'][Math.floor(rnd()*5)];
+  const ip=ipBase+Math.floor(rnd()*255)+'.'+Math.floor(rnd()*255);
+  const headers=['CSP','X-Frame-Options','X-Content-Type','HSTS','Referrer-Policy','Permissions-Policy'];
+  const headersSet=headers.filter(()=>rnd()>(isSusp?0.6:0.35));
+  const contentRisks=[];
+  if((hasBrand||isSusp)&&rnd()>0.35) contentRisks.push({n:'Login form detected',r:'HIGH',d:'POST /login — credential harvesting risk'});
+  if(isSusp&&rnd()>0.45)             contentRisks.push({n:'Obfuscated JavaScript',r:'HIGH',d:'eval() + Base64 encoded strings found'});
+  if(isSusp&&rnd()>0.6)              contentRisks.push({n:'Hidden iframes',r:'CRITICAL',d:'0x0 pixel iframe pointing to external domain'});
+  if(url.includes('.exe')||url.includes('.zip')) contentRisks.push({n:'Executable download served',r:'CRITICAL',d:'Binary file served over HTTP'});
+
+  return { url, domain, rating, riskScore:Math.round(risk), sslValid, ageDays, regDate,
+    repFlagged:repFlags, repTotal:repEngines.length, geo, ip,
+    headersSet, headersTotal:headers.length, contentRisks,
+    summary: isSusp&&hasBrand?`Brand impersonation detected. Likely phishing site targeting "${hasBrand}". Do NOT enter credentials.`
+           : isMalTLD?`High-risk TLD. Domain registered ${ageDays} days ago. Treat as hostile.`
+           : risk<20?`Domain appears legitimate. No major threats detected. Risk: ${Math.round(risk)}/100.`
+           : `Risk score ${Math.round(risk)}/100. ${repFlags.length} engine(s) flagged. Exercise caution.`
+  };
+}
+
+const SC_RATING_COL={CLEAN:'3ac476',LOW:'d4a832',MEDIUM:'e07c3a',HIGH:'e05252',CRITICAL:'9b6fe0'};
+const SC_RATING_ICON={CLEAN:'✅',LOW:'⚠️',MEDIUM:'🔶',HIGH:'🚨',CRITICAL:'💀'};
+
+function scRenderReport(r, domain){
+  const col=SC_RATING_COL[r.rating];
+  const el=document.getElementById('sc-results');
+  el.innerHTML=`
+    <!-- Verdict -->
+    <div style="background:rgba(${scHexRgb(col)},.08);border:1px solid rgba(${scHexRgb(col)},.3);border-radius:3px;padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div style="font-size:32px;">${SC_RATING_ICON[r.rating]}</div>
+        <div>
+          <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:#${col};">${r.rating}</div>
+          <div style="font-family:var(--mono);font-size:10px;color:#${col};letter-spacing:2px;margin-bottom:6px;">${r.rating==='CLEAN'?'NO THREATS DETECTED':r.rating==='LOW'?'MINOR ISSUES':r.rating==='MEDIUM'?'SUSPICIOUS':r.rating==='HIGH'?'THREAT DETECTED':'CRITICAL — DO NOT VISIT'}</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text2);max-width:500px;">${r.summary}</div>
+        </div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:var(--mono);font-size:38px;font-weight:700;color:#${col};line-height:1;">${r.riskScore}</div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:1px;">RISK / 100</div>
+      </div>
+    </div>
+    <!-- Metrics row -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
+      ${[
+        {l:'ENGINES FLAGGED', v:`${r.repFlagged.length}/${r.repTotal}`, c:r.repFlagged.length>0?'e05252':'3ac476'},
+        {l:'SSL/TLS',         v:r.sslValid?'✓ VALID':'✗ MISSING',       c:r.sslValid?'3ac476':'e05252'},
+        {l:'HEADERS SET',     v:`${r.headersSet.length}/${r.headersTotal}`, c:r.headersSet.length>=4?'3ac476':r.headersSet.length>=2?'d4a832':'e05252'},
+        {l:'DOMAIN AGE',      v:`${r.ageDays}d`,                         c:r.ageDays<30?'e05252':r.ageDays<180?'d4a832':'3ac476'},
+        {l:'CONTENT RISKS',   v:r.contentRisks.length,                  c:r.contentRisks.length>0?'e05252':'3ac476'},
+        {l:'HOST LOCATION',   v:r.geo,                                   c:['Russia','China','Ukraine','Romania'].includes(r.geo)?'d4a832':'3ac476'},
+      ].map(m=>`<div style="background:var(--panel);border:1px solid var(--border);border-top:2px solid #${m.c};border-radius:3px;padding:12px 14px;"><div style="font-family:var(--mono);font-size:20px;font-weight:700;color:#${m.c};line-height:1;margin-bottom:4px;">${m.v}</div><div style="font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:1px;">${m.l}</div></div>`).join('')}
+    </div>
+    <!-- Detail grid -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <!-- Reputation -->
+      <div class="pane">
+        <div class="pane-header"><div class="pane-title">🛡 REPUTATION ENGINES</div><span style="font-family:var(--mono);font-size:9px;color:${r.repFlagged.length>0?'#e05252':'#3ac476'}">${r.repFlagged.length} FLAGGED</span></div>
+        <div class="pane-body" style="padding:8px;">
+          ${['Google Safe Browsing','PhishTank','VirusTotal','Spamhaus','AbuseIPDB','Cisco Talos'].map(eng=>{
+            const flagged=r.repFlagged.includes(eng);
+            return `<div style="display:flex;align-items:center;gap:10px;padding:8px 8px;border-bottom:1px solid var(--border);background:${flagged?'rgba(224,82,82,.04)':'transparent'}">
+              <span style="font-size:12px;">${flagged?'🚨':'✅'}</span>
+              <span style="flex:1;font-size:12px;color:var(--white);">${eng}</span>
+              <span style="font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 7px;border-radius:2px;background:rgba(${flagged?'224,82,82':'58,196,118'},.12);color:${flagged?'#e05252':'#3ac476'};border:1px solid rgba(${flagged?'224,82,82':'58,196,118'},.3);">${flagged?'FLAGGED':'CLEAN'}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+      <!-- SSL + Headers -->
+      <div>
+        <div class="pane" style="margin-bottom:12px;">
+          <div class="pane-header"><div class="pane-title">🔒 SSL / TLS</div><span style="font-family:var(--mono);font-size:12px;font-weight:700;color:${r.sslValid?'#3ac476':'#e05252'}">${r.sslValid?'A':'F'}</span></div>
+          <div class="pane-body">
+            <table style="width:100%;border-collapse:collapse;">
+              <tr><td style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:5px 0;border-bottom:1px solid var(--border);width:120px;">Status</td><td style="font-size:12px;color:${r.sslValid?'#3ac476':'#e05252'};padding:5px 0;border-bottom:1px solid var(--border);">${r.sslValid?'✓ Valid':'✗ Invalid / Missing'}</td></tr>
+              <tr><td style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:5px 0;border-bottom:1px solid var(--border);">HSTS</td><td style="font-size:12px;color:${r.sslValid&&r.riskScore<50?'#3ac476':'#e05252'};padding:5px 0;border-bottom:1px solid var(--border);">${r.sslValid&&r.riskScore<50?'Enabled':'Not set'}</td></tr>
+              <tr><td style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:5px 0;">Protocol</td><td style="font-size:12px;color:var(--white);padding:5px 0;">${r.sslValid?'TLS 1.3':'HTTP only'}</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="pane">
+          <div class="pane-header"><div class="pane-title">📋 SECURITY HEADERS</div><span style="font-family:var(--mono);font-size:9px;color:${r.headersSet.length>=4?'#3ac476':r.headersSet.length>=2?'#d4a832':'#e05252'}">${r.headersSet.length}/${r.headersTotal}</span></div>
+          <div class="pane-body" style="padding:8px;">
+            ${['CSP','X-Frame-Options','X-Content-Type','HSTS','Referrer-Policy','Permissions-Policy'].map(h=>{
+              const set=r.headersSet.includes(h);
+              return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 6px;border-bottom:1px solid var(--border);">
+                <span style="font-family:var(--mono);font-size:10px;color:${set?'var(--teal)':'var(--text2)'};">${h}</span>
+                <span style="font-family:var(--mono);font-size:9px;color:${set?'#3ac476':'#e05252'};">${set?'✓ SET':'✗ MISSING'}</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+      <!-- WHOIS + Content -->
+      <div class="pane">
+        <div class="pane-header"><div class="pane-title">🌐 WHOIS &amp; DNS</div><span style="font-family:var(--mono);font-size:9px;color:${r.ageDays<30?'#e05252':'var(--text2)'};">${r.ageDays}d OLD</span></div>
+        <div class="pane-body">
+          <table style="width:100%;border-collapse:collapse;">
+            <tr><td style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:6px 0;border-bottom:1px solid var(--border);width:110px;">Domain</td><td style="font-size:12px;color:var(--white);padding:6px 0;border-bottom:1px solid var(--border);">${r.domain}</td></tr>
+            <tr><td style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:6px 0;border-bottom:1px solid var(--border);">Registered</td><td style="font-size:12px;color:${r.ageDays<30?'#e05252':'var(--white)'};padding:6px 0;border-bottom:1px solid var(--border);">${r.regDate} (${r.ageDays}d ago)</td></tr>
+            <tr><td style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:6px 0;border-bottom:1px solid var(--border);">IP Address</td><td style="font-family:var(--mono);font-size:11px;color:var(--teal);padding:6px 0;border-bottom:1px solid var(--border);">${r.ip}</td></tr>
+            <tr><td style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:6px 0;border-bottom:1px solid var(--border);">Geo</td><td style="font-size:12px;color:${['Russia','China','Ukraine','Romania'].includes(r.geo)?'#d4a832':'var(--white)'};padding:6px 0;border-bottom:1px solid var(--border);">${r.geo}</td></tr>
+            <tr><td style="font-family:var(--mono);font-size:10px;color:var(--text2);padding:6px 0;">SPF/DMARC</td><td style="font-size:12px;color:${r.riskScore<40?'#3ac476':'#e05252'};padding:6px 0;">${r.riskScore<40?'✓ Configured':'✗ Missing'}</td></tr>
+          </table>
+        </div>
+      </div>
+      <!-- Content + Recommendations -->
+      <div class="pane">
+        <div class="pane-header"><div class="pane-title">🔍 CONTENT &amp; RECOMMENDATIONS</div></div>
+        <div class="pane-body">
+          ${r.contentRisks.length>0?r.contentRisks.map(c=>`
+            <div style="display:flex;gap:10px;padding:8px 10px;background:rgba(224,82,82,.06);border:1px solid rgba(224,82,82,.2);border-radius:2px;margin-bottom:8px;">
+              <span style="font-size:12px;">🚨</span>
+              <div><div style="font-size:12px;color:var(--white);font-weight:500;">${c.n}</div><div style="font-family:var(--mono);font-size:10px;color:var(--text2);">${c.d}</div></div>
+              <span style="font-family:var(--mono);font-size:9px;color:#e05252;border:1px solid rgba(224,82,82,.3);padding:2px 7px;border-radius:2px;height:fit-content;flex-shrink:0;">${c.r}</span>
+            </div>`).join(''):`<div style="font-family:var(--mono);font-size:10px;color:var(--green);padding:8px 0;">✓ No malicious content indicators detected</div>`}
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div style="font-family:var(--mono);font-size:9px;color:var(--text2);letter-spacing:2px;margin-bottom:8px;">ANALYST ACTION</div>
+            ${r.riskScore>=55?`<div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-red" style="font-size:10px;" onclick="scBlockDomain('${r.domain}')">🚫 ADD TO BLOCKLIST</button>
+              <button class="btn btn-ghost" style="font-size:10px;" onclick="scCreateAlert('${r.domain}','${r.rating}')">⚡ CREATE ALERT</button>
+            </div>`:`<div style="font-family:var(--mono);font-size:10px;color:var(--green);">✓ No immediate action required. Continue monitoring.</div>`}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function scAddHistory(domain, r){
+  SC_HISTORY.unshift({ domain, score:r.riskScore, rating:r.rating, flagged:r.repFlagged.length, age:r.ageDays, time:new Date() });
+  if(SC_HISTORY.length>10) SC_HISTORY.pop();
+  renderScanHistory();
+}
+
+function renderScanHistory(){
+  const tbody=document.getElementById('sc-hist-body');
+  if(!tbody) return;
+  document.getElementById('sc-history').style.display='block';
+  tbody.innerHTML=SC_HISTORY.map(h=>{
+    const col=SC_RATING_COL[h.rating];
+    return `<tr onclick="pluginFill('${h.domain}');pluginScan()" style="cursor:pointer;">
+      <td class="td-id">${h.domain}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:#${col};font-weight:700;">${h.score}/100</td>
+      <td><span style="font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 8px;border-radius:2px;background:rgba(${scHexRgb(col)},.12);color:#${col};border:1px solid rgba(${scHexRgb(col)},.3);">${h.rating}</span></td>
+      <td style="font-family:var(--mono);font-size:10px;color:${h.flagged>0?'#e05252':'#3ac476'};">${h.flagged} engine${h.flagged!==1?'s':''}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:${h.age<30?'#e05252':'var(--text2)'};">${h.age}d</td>
+      <td class="td-time">${h.time.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</td>
+      <td><button class="btn btn-ghost" style="font-size:9px;padding:3px 9px;">RE-SCAN</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function clearScanHistory(){
+  SC_HISTORY.length=0;
+  document.getElementById('sc-history').style.display='none';
+  document.getElementById('sc-hist-body').innerHTML='';
+}
+
+function scBlockDomain(domain){
+  showToast(`✓ ${domain} added to DNS blocklist — all traffic blocked`, '3ac476');
+}
+
+function scCreateAlert(domain, rating){
+  const col=SC_RATING_COL[rating];
+  const tbody=document.getElementById('alertTbody');
+  if(!tbody) return;
+  const id='ALT-'+Math.floor(2900+Math.random()*99);
+  const tr=document.createElement('tr');
+  tr.innerHTML=`
+    <td class="td-id">${id}</td>
+    <td class="td-name">Threat Scanner: ${domain}</td>
+    <td class="td-mitre">T1566</td>
+    <td><span style="font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 8px;border-radius:2px;background:rgba(${scHexRgb(col)},.12);color:#${col};border:1px solid rgba(${scHexRgb(col)},.3);">${rating}</span></td>
+    <td class="td-src">${domain}</td>
+    <td class="td-src"><span style="font-family:var(--mono);font-size:10px;color:#${col}">—</span></td>
+    <td><span style="font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:2px;background:rgba(0,212,170,.1);color:var(--teal);border:1px solid rgba(0,212,170,.25);">SCANNER</span></td>
+    <td class="td-time">${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</td>
+    <td><button class="btn btn-ghost" style="font-size:9px;padding:3px 9px;" onclick="showView('overview')">VIEW</button></td>
+  `;
+  tbody.prepend(tr);
+  showToast(`✓ Alert ${id} created from scanner — visible in Overview`, '00d4aa');
+  showView('overview');
+}
+
+function scHash(s){ let h=0; for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0;} return Math.abs(h); }
+function scRng(seed){ let s=seed; return()=>{ s=(s*1664525+1013904223)&0xffffffff; return(s>>>0)/0xffffffff; }; }
+function scHexRgb(h){ if(!h||h.length<6) return '0,0,0'; const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16); return `${r},${g},${b}`; }
+</script>
+</body>
+</html>
